@@ -330,6 +330,9 @@ return (
   <AuthShell
     compact
     step={adding ? undefined : { current: 2, total: 2 }}
+    // Adding another child: a back arrow returns to the Guardian dashboard.
+    back={adding}
+    backHref="/(app)/home"
     eyebrow={adding ? "Add a child" : "Guardian setup"}
     title={adding ? "Register another child" : "Register your child"}
     subtitle={
