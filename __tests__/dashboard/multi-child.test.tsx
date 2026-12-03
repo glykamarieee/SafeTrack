@@ -1,16 +1,20 @@
 /**
- * Multiple children (panel comment, 2026-12-03): a guardian can register
- * another child and swap between children from Home and Location. The child
- * chips share one selection with every guardian screen. Mocked data only: no
- * server, no rows.
+ * Multiple children with 1:1 monitoring (panel and chairman's comments,
+ * 2026-12-03): the guardian chooses the monitored child on one page, Select
+ * Child to Monitor, and every screen shows only that child. Free plan: two
+ * child profiles. Mocked data only: no server, no rows.
  */
 jest.mock("../../lib/supabase", () => ({ supabase: { auth: { signOut: () => Promise.resolve({ error: null }) } } }));
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { ChildSwitcher } from "../../components/common/ChildSwitcher";
+import SelectChildScreen from "../../app/(app)/select-child";
 import { selectChild, useSelectedChild } from "../../hooks/useSelectedChild";
+import { openAddChild } from "../../lib/childPlan";
 import { useAuthStore } from "../../store/authStore";
+import { useSosStore } from "../../store/sosStore";
 
 const { router } = require("expo-router");
 
@@ -29,69 +33,79 @@ function Selected() {
 
 beforeEach(() => {
   selectChild("");
+  useSosStore.setState({ activeAll: [] } as never);
+  router.push.mockClear();
+  router.navigate.mockClear();
 });
 
-describe("multiple children", () => {
-  it("shows one chip per child and an Add child chip on Home/Location", async () => {
+describe("1:1 monitoring of multiple children", () => {
+  it("every screen shows a Monitoring bar for the selected child that opens Select Child to Monitor", async () => {
     setChildren([ana, ben]);
-    await render(<ChildSwitcher showAdd />);
-    expect(screen.getByLabelText("Ana Cruz")).toBeTruthy();
-    expect(screen.getByLabelText("Ben Cruz")).toBeTruthy();
-    expect(screen.getByLabelText("Register another child, free plan limit reached")).toBeTruthy();
+    await render(<ChildSwitcher />);
+    const bar = screen.getByLabelText("Monitoring Ana Cruz. Change monitored child");
+    await act(async () => fireEvent.press(bar));
+    expect(router.push).toHaveBeenCalledWith("/(app)/select-child");
   });
 
-  it("with one child, still offers Add child so a second can be registered", async () => {
-    setChildren([ana]);
-    await render(<ChildSwitcher showAdd />);
-    expect(screen.getByLabelText("Ana Cruz")).toBeTruthy();
-    await act(async () => fireEvent.press(screen.getByLabelText("Register another child")));
-    expect(router.push).toHaveBeenCalledWith({ pathname: "/(auth)/child-registration", params: { add: "1" } });
-  });
-
-  it("swapping to the other child changes the selected child for every screen", async () => {
+  it("Select Child to Monitor lists every child; choosing Child 2 makes the whole app show Child 2", async () => {
     setChildren([ana, ben]);
     await render(
       <>
-        <ChildSwitcher showAdd />
+        <SelectChildScreen />
         <Selected />
       </>,
     );
+    expect(screen.getByLabelText("Ana Cruz, currently monitored")).toBeTruthy();
+    expect(screen.getByLabelText("Ben Cruz")).toBeTruthy();
     expect(screen.getByTestId("selected").props.children).toBe("Ana Cruz");
+
     await act(async () => fireEvent.press(screen.getByLabelText("Ben Cruz")));
     expect(screen.getByTestId("selected").props.children).toBe("Ben Cruz");
+    expect(router.navigate).toHaveBeenCalledWith("/(app)/home");
+
+    // Switching back to Child 1 from the same page.
     await act(async () => fireEvent.press(screen.getByLabelText("Ana Cruz")));
     expect(screen.getByTestId("selected").props.children).toBe("Ana Cruz");
   });
 
-  it("marks the other child's active SOS with a red dot label", async () => {
+  it("the choice is remembered on the device", async () => {
     setChildren([ana, ben]);
-    await render(<ChildSwitcher showAdd alertChildIds={["child-ben"]} />);
-    expect(screen.getByLabelText("Ben Cruz, active SOS")).toBeTruthy();
+    selectChild("child-ben");
+    expect(await AsyncStorage.getItem("safetrack.monitoredChild")).toBe("child-ben");
   });
 
-  it("free plan: with 2 children, Add child shows the subscription notice instead of registration", async () => {
+  it("an active SOS of the other child is shown in red on the Monitoring bar", async () => {
+    setChildren([ana, ben]);
+    await render(<ChildSwitcher alertChildIds={["child-ben"]} />);
+    expect(screen.getByLabelText("Ben Cruz has an active SOS. Open Select Child to Monitor")).toBeTruthy();
+  });
+
+  it("with one child the bar shows only on Home and Location (showAdd)", async () => {
+    setChildren([ana]);
+    await render(<ChildSwitcher />);
+    expect(screen.queryByLabelText("Monitoring Ana Cruz. Change monitored child")).toBeNull();
+    await render(<ChildSwitcher showAdd />);
+    expect(screen.getByLabelText("Monitoring Ana Cruz. Change monitored child")).toBeTruthy();
+  });
+
+  it("free plan: Add child opens registration below 2 children and the subscription notice at 2", async () => {
     const { Alert } = require("react-native");
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+
+    openAddChild(router, 1);
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/(auth)/child-registration", params: { add: "1" } });
+
     router.push.mockClear();
-    setChildren([ana, ben]);
-    await render(<ChildSwitcher showAdd />);
-    await act(async () => fireEvent.press(screen.getByLabelText("Register another child, free plan limit reached")));
-    expect(router.push).not.toHaveBeenCalledWith({ pathname: "/(auth)/child-registration", params: { add: "1" } });
+    openAddChild(router, 2);
+    expect(router.push).not.toHaveBeenCalled();
     expect(alert).toHaveBeenCalledWith(
       "Child limit reached",
       "The free plan supports up to 2 child profiles. Upgrade your plan to monitor more children.",
       expect.any(Array),
     );
-    // "View plans" opens the Plans screen.
     const buttons = alert.mock.calls[0][2] as { text: string; onPress?: () => void }[];
     buttons.find((b) => b.text === "View plans")!.onPress!();
     expect(router.push).toHaveBeenCalledWith("/(app)/plans");
     alert.mockRestore();
-  });
-
-  it("screens without Add (e.g. Notifications) hide the chips when there is only one child", async () => {
-    setChildren([ana]);
-    await render(<ChildSwitcher />);
-    expect(screen.queryByLabelText("Ana Cruz")).toBeNull();
   });
 });

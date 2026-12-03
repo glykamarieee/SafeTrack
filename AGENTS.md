@@ -369,6 +369,12 @@ the Expo app.
   for its rows, and has "Add another child". The database always allowed
   several children per guardian; only the UI was missing.
   Tests: `__tests__/dashboard/multi-child.test.tsx` (mocked, no rows).
+- **1:1 monitoring (chairman, 2026-12-03):** the monitored child is chosen on
+  one page, `app/(app)/select-child.tsx` (Profile → Select child to monitor, or
+  the "Monitoring · Change" bar). `ChildSwitcher` is now that bar on every
+  screen (no chips); History uses it too. The choice is saved in AsyncStorage
+  (`safetrack.monitoredChild`, `hooks/useSelectedChild.ts`). Another child's
+  active SOS shows a red line under the bar; tapping an SOS push selects its child.
 - **Free plan: 2 child profiles (2026-12-03):** `lib/childPlan.ts`
   (`FREE_CHILD_LIMIT = 2`, `openAddChild`, `showChildLimitNotice`). At the limit
   "Add child" shows "Child limit reached" → View plans → `app/(app)/plans.tsx`

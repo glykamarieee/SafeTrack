@@ -598,21 +598,15 @@ export default function ProfileScreen(){
               {allChildren.length ? `Child profiles (${allChildren.length <= FREE_CHILD_LIMIT ? `${allChildren.length} of ${FREE_CHILD_LIMIT}` : allChildren.length})` : "Child profile"}
             </Text>
             {allChildren.length > 0 ? (
-              // Several children: tap one to look at it here and on every screen.
+              // One page decides which child the whole app shows (1:1 monitoring).
               <View style={[styles.card, styles.childList]}>
-                {allChildren.map((item, index) => {
-                  const selected = item.id === selectedId;
-                  return (
-                    <Row
-                      key={item.id}
-                      icon={selected ? "checkmark-circle" : "person-circle-outline"}
-                      title={item.fullName}
-                      detail={`${selected ? "Selected · " : ""}${item.age} years old · ${trackingLabel(item.trackingSource as ChildInfo["trackingSource"])}`}
-                      onPress={() => selectChild(item.id)}
-                      last={index === allChildren.length - 1}
-                    />
-                  );
-                })}
+                <Row
+                  icon="people-outline"
+                  title="Select child to monitor"
+                  detail={`Monitoring ${selectedChild?.fullName ?? "—"} · ${allChildren.length} child profile${allChildren.length === 1 ? "" : "s"}`}
+                  onPress={() => router.push("/(app)/select-child")}
+                  last
+                />
               </View>
             ) : null}
             <View style={styles.card}>
