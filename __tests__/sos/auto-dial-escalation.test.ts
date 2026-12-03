@@ -50,9 +50,15 @@ describe("auto-dial", () => {
     expect(IntentLauncher.startActivityAsync).toHaveBeenCalledWith("android.intent.action.CALL", { data: "tel:09171234567" });
   });
 
-  it("opens the dialer with the number when the permission is refused", async () => {
+  it("opens the dialer with the number when the permission is refused (Android)", async () => {
     Object.defineProperty(Platform, "OS", { value: "android" });
     jest.spyOn(PermissionsAndroid, "request").mockResolvedValue(PermissionsAndroid.RESULTS.DENIED);
+    await expect(autoDial("+639171234567")).resolves.toBe("dialer");
+    expect(IntentLauncher.startActivityAsync).toHaveBeenCalledWith("android.intent.action.DIAL", { data: "tel:+639171234567" });
+  });
+
+  it("opens the dialer through a tel: link on other platforms", async () => {
+    Object.defineProperty(Platform, "OS", { value: "ios" });
     const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     await expect(autoDial("+639171234567")).resolves.toBe("dialer");
     expect(open).toHaveBeenCalledWith("tel:+639171234567");

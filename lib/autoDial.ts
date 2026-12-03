@@ -31,6 +31,16 @@ export async function autoDial(number: string | null | undefined): Promise<"call
     } catch {
       // Fall through to the dialer.
     }
+    // Permission refused: open the dialer with the number (one tap to call).
+    // Started directly (ACTION_DIAL): Linking.openURL("tel:") is blocked on
+    // Android 11+ unless the app declares a "tel" query, so it did nothing
+    // on the real phone (2026-12-03).
+    try {
+      void IntentLauncher.startActivityAsync("android.intent.action.DIAL", { data: `tel:${tel}` }).catch(() => undefined);
+      return "dialer";
+    } catch {
+      // Fall through to Linking.
+    }
   }
 
   try {
