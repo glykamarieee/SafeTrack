@@ -141,15 +141,21 @@ auth.users ──(auth_user_id)── persons ─┬─< person_roles >── ro
                                        ├─1 live_viewers (PK = child_id)
                                        ├─1 guardian_notification_preferences (PK = guardian_id)
                                        ├─< guardian_push_tokens (guardian_id)
+                                       ├─< child_emergency_contacts (child_id, guardian_id, contact_person_id?)  [2026-12-03]
                                        ├─< activity_reports (child_id, created_by_admin_id)
                                        └─< anomaly_events, child_behavior_profiles, ai_anomaly_records, ai_analysis_logs (child_id)
 location_places: standalone cache, no foreign keys
 ```
 
-- **Counts:** 22 base tables. 21 belong to the system; the 22nd,
-  `geofence_events_removed_ai_notices`, is a backup copy.
-- **Columns:** 217 across the 21 system tables.
-- **Foreign keys:** 29.
+- **Counts:** 23 base tables. 22 belong to the system; the 23rd,
+  `geofence_events_removed_ai_notices`, is a backup copy. (Before
+  2026-12-03: 21 system tables, 217 columns, 29 foreign keys.)
+- **Columns:** 230 across the 22 system tables (+11 `child_emergency_contacts`,
+  +2 `sos_alerts.escalated_at`/`escalated_to`, migration 20261203).
+- **Foreign keys:** 32 (the 3 new ones point to `persons`; 25 of 32 point to
+  `persons`).
+- **ERD (2026-12-03, crow's foot, grouped A–D):** `Downloads\SafeTrack-ER-Diagram.pdf`
+  and `Downloads\SafeTrack-ERD-Figures\*.png`.
 - **View:** `children` (see section 4).
 - **Diagram:** the ERD (Figure 88) is in
   `C:\SAFETRACK-FINAL\Manuscript-Updates\Database-Design\` (PNG, SVG, editable
@@ -273,6 +279,28 @@ Written and read by the Python AI service (`ai-service/app.py`, `detect_anomaly.
 | `updated_at` | timestamptz | now() |  |
 
 **RLS policies:** SELECT: is_current_safetrack_admin(); SELECT: is_guardian_of(child_id)
+
+### `child_emergency_contacts`
+
+Added 2026-12-03 (migration `20261203_sos_escalation_autodial.sql`). Who an unanswered SOS escalates to: a phone number (auto-dialled by the child's watch/phone) and/or a secondary guardian's SafeTrack account (`contact_person_id`, gets the escalated push). Up to 5 active per child. Written only through the guardian RPCs below.
+
+| Column | Type | Default | Key |
+|---|---|---|---|
+| `id` | uuid not null | gen_random_uuid() | PK |
+| `child_id` | uuid not null |  | FK → `persons.id` |
+| `guardian_id` | uuid not null |  | FK → `persons.id` |
+| `full_name` | text not null |  |  |
+| `phone_number` | text |  |  |
+| `relationship` | text |  |  |
+| `contact_person_id` | uuid |  | FK → `persons.id` |
+| `priority` | int2 not null | 1 |  |
+| `is_active` | bool not null | true |  |
+| `created_at` | timestamptz not null | now() |  |
+| `updated_at` | timestamptz not null | now() |  |
+
+**Checks:** name ≥ 2 characters; `phone_number` matches `^\+?[0-9]{7,15}$`; phone or `contact_person_id` required; `priority` 1–99.
+
+**RLS policies:** SELECT: is_guardian_of(child_id) OR is_safetrack_admin()
 
 ### `child_mobile_devices`
 
@@ -631,6 +659,10 @@ SOS alerts from the watch or phone. `status`: `active | acknowledged | cancelled
 | `created_at` | timestamptz not null | now() |  |
 | `updated_at` | timestamptz not null | now() |  |
 | `acknowledged_by_person_id` | uuid |  | FK → `persons.id` |
+| `escalated_at` | timestamptz |  |  |
+| `escalated_to` | jsonb |  |  |
+
+`escalated_at`/`escalated_to` (2026-12-03): set by trigger `sos_alerts_escalate` when an active SOS reaches 10 re-alerts; `escalated_to` lists the contacts (`name`, `phone`, `pushed`).
 
 **Checks:** `(((accuracy_meters IS NULL) OR (accuracy_meters >= (0))))`; `((activation_method = ANY (ARRAY['tap_and_hold', 'tap_hold', 'manual_button', 'shake'])))`; `(((latitude IS NULL) OR ((latitude >= ('-90'::integer)) AND (latitude <= (90)))))`; `(((location_source IS NULL) OR (location_source = ANY (ARRAY['smartwatch', 'mobile']))))`; `(((longitude IS NULL) OR ((longitude >= ('-180'::integer)) AND (longitude <= (180)))))`; `((realert_count >= 0))`; `((status = ANY (ARRAY['active', 'acknowledged', 'cancelled'])))`
 
@@ -669,6 +701,10 @@ only). **All are `security definer`** unless marked *(invoker)*.
 | `get_my_child_activity_days` | p_child_id, p_from, p_to | Per-day counts (locations, events, SOS) for the History calendar, max 63 days. |
 | `acknowledge_my_sos_alert` | p_alert_id | Guardian acknowledges an active SOS. |
 | `request_child_live` | p_child_id, p_seconds? | Marks the guardian as watching the live map (`live_viewers.until = now + 30 s`). Called every 15 s while the map is open. |
+| `set_my_phone_number` | p_phone_number | Saves the guardian's number (`persons.phone_number`) that the child's device auto-dials after an SOS. Validates `^\+?[0-9]{7,15}$` (hint `invalid_phone`). |
+| `list_my_child_emergency_contacts` | p_child_id | The child's active emergency contacts (JSON array). |
+| `add_my_child_emergency_contact` | p_child_id, p_full_name, p_phone_number?, p_relationship?, p_safetrack_email? | Adds a contact; the email must belong to an active GUARDIAN account (hint `contact_not_found`), not the caller (`contact_is_self`); max 5 (`contact_limit`). |
+| `remove_my_child_emergency_contact` | p_contact_id | Soft-removes a contact (`is_active=false`). |
 
 ### Child phone (`anon` + device token)
 
@@ -680,6 +716,7 @@ only). **All are `security definer`** unless marked *(invoker)*.
 | `push_child_phone_live(...)` | Live point while a guardian watches: **broadcast only, not saved**. Returns `live: true/false`. |
 | `trigger_child_phone_sos`, `realert_child_phone_sos` | SOS from the phone, and a manual re-alert. |
 | `unlink_child_phone` | The phone unlinks itself. |
+| `get_child_phone_emergency_numbers(p_child_id, p_device_token)` | Auto-dial numbers: `guardianPhone`, `contacts`, `activeSos {id, escalated}`. Validates the token through `get_child_phone_state` (28000 when unlinked). |
 
 ### Smartwatch (`anon` + Watch ID + device token)
 
@@ -694,6 +731,7 @@ on `smartwatch_devices`.
 | `record_watch_location(...)` / `record_watch_location_v2(...)` | Saves a point (v2 adds speed, heading, travel mode, confidence; v2 wraps the original so old watches still work). Advances `last_location_at` (never backwards). Runs `process_safe_zone_events`. Returns `safeZone`. |
 | `trigger_watch_sos(..., p_activation_method, p_triggered_at, p_latitude?, ...)` | Creates an SOS. A resend with the same `p_triggered_at` returns the existing alert (`duplicate: true`): the watch retries until it gets an answer. |
 | `cancel_watch_sos(..., p_sos_alert_id)` | Child's "Sent by mistake": cancels that child's active SOS and pushes the guardian (`sos_cancelled`). |
+| `get_watch_emergency_numbers(p_watch_id, p_device_token)` | Same as the phone version, for the watch's auto-dial (needs an eSIM to call). |
 | `push_watch_live(...)` | Live point while watched: broadcast on `child-live:<childId>`, **not saved**. Also stores battery/network when changed, and returns `childName` (so the watch shows a renamed child). |
 
 ### Admin (signed-in admin)
@@ -715,6 +753,8 @@ Each checks the admin role inside.
 |---|---|
 | `create_child_person`, `find_or_register_watch` | Used by `register_my_child` / linking. |
 | `watch_device`, `child_phone_device` | Validate a device token, return the device row. |
+| `primary_guardian_of`, `emergency_numbers_for_child` | Escalation helpers (2026-12-03): the child's primary guardian, and the auto-dial numbers JSON. Not granted to clients. |
+| `escalate_unanswered_sos`, `notify_sos_escalation` | Trigger functions for SOS escalation (section 6). |
 | `touch_watch` | Updates last seen / battery / network / model. |
 | `insert_watch_location` | Inserts a `location_logs` row for a watch. |
 | `process_safe_zone_events(p_child_id, p_location_log_id)` | Compares the point with the child's enabled `geofences` and inserts `entry`/`exit` rows into `geofence_events`. |
@@ -752,6 +792,8 @@ Each checks the admin role inside.
 |---|---|---|---|
 | `sos_alerts` | `validate_sos_alert_guardian_child` | before insert/update | Rejects an alert whose guardian is not linked to the child |
 | `sos_alerts` | `sos_alerts_notify_guardian` | after insert/update | Push "SOS from <child>"; on `realert_count` increase while active: "SOS re-alert #N" |
+| `sos_alerts` | `sos_alerts_escalate` (`escalate_unanswered_sos`) | before update of `realert_count` | Active SOS reaching 10 re-alerts: sets `escalated_at` and `escalated_to` |
+| `sos_alerts` | `sos_alerts_notify_escalation` (`notify_sos_escalation`) | after update of `realert_count` | When `escalated_at` was just set: "ESCALATED SOS" push (type `sos`) to each contact with an account, and "SOS escalated" to the primary guardian. Listens to `realert_count`, because a column trigger never fires for a column set by another trigger |
 | `geofence_events` | `geofence_events_notify_guardian` | after insert | Push for entry/exit/AI/device notices (respects preferences) |
 | `activity_reports`, `geofences`, `guardian_push_tokens`, `sos_alerts`, `smartwatch_devices` | `set_*_updated_at` / `smartwatch_devices_updated_at` / `trg_admin_smartwatch_devices_updated_at` | before update | Sets `updated_at` |
 
