@@ -1,0 +1,285 @@
+{
+  "generated_at": "2026-12-03T12:52:09+08:00",
+  "method": {
+    "split": "time-based per child: first 70% train, last 30% test",
+    "model": "IsolationForest(n_estimators=150, contamination=0.02, random_state=42), trained on the training split only",
+    "normal_label": "held-out real location points (later days)",
+    "validation": "real points faster than 150 km/h or more than 50 km from the previous point relabelled unusual",
+    "unusual_label": "rule-built cases from held-out points: A_sudden_jump, B_vehicle_speed, C_night_travel, D_far_after_gap",
+    "seeds": [
+      42,
+      7,
+      123,
+      2026,
+      99
+    ],
+    "test_days": [
+      "2026-09-28",
+      "2026-11-29"
+    ]
+  },
+  "data": {
+    "children": 13,
+    "children_tested": 2,
+    "train_samples": 1971,
+    "test_normal": 837,
+    "test_real_implausible": 2,
+    "test_unusual_rule_built": 84
+  },
+  "metrics": {
+    "true_positive": 86,
+    "false_positive": 26,
+    "true_negative": 809,
+    "false_negative": 0,
+    "precision": 0.7679,
+    "recall": 1.0,
+    "f1_score": 0.8687,
+    "false_positive_rate": 0.0311,
+    "specificity": 0.9689,
+    "accuracy": 0.9718,
+    "roc_auc": 0.9984
+  },
+  "metrics_raw_labels": {
+    "true_positive": 84,
+    "false_positive": 28,
+    "true_negative": 809,
+    "false_negative": 0,
+    "precision": 0.75,
+    "recall": 1.0,
+    "f1_score": 0.8571,
+    "false_positive_rate": 0.0335,
+    "specificity": 0.9665,
+    "accuracy": 0.9696,
+    "roc_auc": 0.996
+  },
+  "metrics_over_seeds": {
+    "precision": {
+      "mean": 0.7679,
+      "std": 0.0
+    },
+    "recall": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "f1_score": {
+      "mean": 0.8687,
+      "std": 0.0
+    },
+    "false_positive_rate": {
+      "mean": 0.0311,
+      "std": 0.0
+    },
+    "accuracy": {
+      "mean": 0.9718,
+      "std": 0.0
+    },
+    "roc_auc": {
+      "mean": 0.9983,
+      "std": 0.0001
+    }
+  },
+  "subtle_cases": {
+    "scenarios": [
+      "E_night_short",
+      "F_city_car"
+    ],
+    "cases": 84,
+    "metrics": {
+      "true_positive": 86,
+      "false_positive": 26,
+      "true_negative": 809,
+      "false_negative": 0,
+      "precision": 0.7679,
+      "recall": 1.0,
+      "f1_score": 0.8687,
+      "false_positive_rate": 0.0311,
+      "specificity": 0.9689,
+      "accuracy": 0.9718,
+      "roc_auc": 0.9918
+    },
+    "per_scenario": {
+      "E_night_short": {
+        "cases": 42,
+        "detected": 42,
+        "recall": 1.0
+      },
+      "F_city_car": {
+        "cases": 42,
+        "detected": 42,
+        "recall": 1.0
+      }
+    },
+    "recall_over_seeds": {
+      "mean": 1.0,
+      "std": 0.0
+    }
+  },
+  "per_scenario": {
+    "A_sudden_jump": {
+      "cases": 21,
+      "detected": 21,
+      "recall": 1.0
+    },
+    "B_vehicle_speed": {
+      "cases": 21,
+      "detected": 21,
+      "recall": 1.0
+    },
+    "C_night_travel": {
+      "cases": 21,
+      "detected": 21,
+      "recall": 1.0
+    },
+    "D_far_after_gap": {
+      "cases": 21,
+      "detected": 21,
+      "recall": 1.0
+    }
+  },
+  "remaining_false_positives_low_accuracy": 7,
+  "real_vehicle_points": {
+    "points": 2,
+    "flagged": 2
+  },
+  "real_night_points": {
+    "points": 373,
+    "flagged": 0
+  },
+  "false_positive_examples": [
+    {
+      "distance_meters": 5996.7,
+      "speed_kmh": 2.7,
+      "hour": 13,
+      "accuracy": 11.9,
+      "movement_interval": 7911.2,
+      "stationary": 0,
+      "source": 1
+    },
+    {
+      "distance_meters": 5991.8,
+      "speed_kmh": 0.3,
+      "hour": 13,
+      "accuracy": 77.6,
+      "movement_interval": 75153.8,
+      "stationary": 0,
+      "source": 1
+    },
+    {
+      "distance_meters": 702.1,
+      "speed_kmh": 4.8,
+      "hour": 13,
+      "accuracy": 48.4,
+      "movement_interval": 526.4,
+      "stationary": 0,
+      "source": 1
+    },
+    {
+      "distance_meters": 566.5,
+      "speed_kmh": 0.1,
+      "hour": 21,
+      "accuracy": 13.6,
+      "movement_interval": 27094.7,
+      "stationary": 0,
+      "source": 1
+    },
+    {
+      "distance_meters": 12.4,
+      "speed_kmh": 0.0,
+      "hour": 20,
+      "accuracy": 20.0,
+      "movement_interval": 196548.8,
+      "stationary": 0,
+      "source": 1
+    },
+    {
+      "distance_meters": 187.5,
+      "speed_kmh": 0.0,
+      "hour": 14,
+      "accuracy": 200.0,
+      "movement_interval": 49904.0,
+      "stationary": 0,
+      "source": 1
+    },
+    {
+      "distance_meters": 200.8,
+      "speed_kmh": 2.9,
+      "hour": 14,
+      "accuracy": 169.7,
+      "movement_interval": 245.5,
+      "stationary": 0,
+      "source": 1
+    },
+    {
+      "distance_meters": 350.3,
+      "speed_kmh": 6.7,
+      "hour": 17,
+      "accuracy": 7.0,
+      "movement_interval": 189.0,
+      "stationary": 0,
+      "source": 1
+    },
+    {
+      "distance_meters": 258.1,
+      "speed_kmh": 5.1,
+      "hour": 17,
+      "accuracy": 5.3,
+      "movement_interval": 182.0,
+      "stationary": 0,
+      "source": 1
+    },
+    {
+      "distance_meters": 699.8,
+      "speed_kmh": 1.4,
+      "hour": 18,
+      "accuracy": 200.0,
+      "movement_interval": 1773.0,
+      "stationary": 0,
+      "source": 1
+    },
+    {
+      "distance_meters": 189.9,
+      "speed_kmh": 3.6,
+      "hour": 18,
+      "accuracy": 68.4,
+      "movement_interval": 190.6,
+      "stationary": 0,
+      "source": 1
+    },
+    {
+      "distance_meters": 189.9,
+      "speed_kmh": 2.8,
+      "hour": 18,
+      "accuracy": 200.0,
+      "movement_interval": 243.0,
+      "stationary": 0,
+      "source": 1
+    },
+    {
+      "distance_meters": 186.5,
+      "speed_kmh": 3.6,
+      "hour": 18,
+      "accuracy": 200.0,
+      "movement_interval": 185.1,
+      "stationary": 0,
+      "source": 1
+    },
+    {
+      "distance_meters": 179.8,
+      "speed_kmh": 3.5,
+      "hour": 18,
+      "accuracy": 104.1,
+      "movement_interval": 185.9,
+      "stationary": 0,
+      "source": 1
+    },
+    {
+      "distance_meters": 179.8,
+      "speed_kmh": 2.9,
+      "hour": 18,
+      "accuracy": 200.0,
+      "movement_interval": 220.1,
+      "stationary": 0,
+      "source": 1
+    }
+  ]
+}
