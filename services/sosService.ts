@@ -27,6 +27,9 @@ export function mapSosRow(row: any, childName = "Child"): SosAlert {
     triggeredAt: row.triggered_at,
     acknowledgedAt: row.acknowledged_at ?? undefined,
     realertCount: row.realert_count ?? 0,
+    // Set after 10 unanswered re-alerts (migration 20261203_sos_escalation_autodial).
+    escalatedAt: row.escalated_at ?? null,
+    escalatedTo: Array.isArray(row.escalated_to) ? row.escalated_to : [],
   };
 }
 

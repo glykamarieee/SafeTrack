@@ -184,10 +184,26 @@ Deno.test("CASE-060: New point is outside safe zones and unusual, such as a long
 });
 
 Deno.test("CASE-061: New point is inside an enabled safe zone", async () => {
+  // Since 2026-12-03 (panel comment) the point is still reviewed inside a safe
+  // zone; a notice needs a strong reason (fast travel, a big jump, an unusual hour).
   const result = await review({ point: { latitude: HOME.latitude, longitude: HOME.longitude }, points: 120, hoursApart: 3 }, UNUSUAL);
-  assertEquals(result.calls.length, 0);
+  assertEquals(result.calls.length, 1);
+  assertEquals(result.notices.length, 1);
+  assertEquals(
+    result.notices[0].details,
+    "Possible unusual movement inside a safe zone: large distance from the previous location. Advisory only.",
+  );
+  recordActual(
+    "CASE-061",
+    `A point inside the enabled Home zone was still reviewed by the AI; it was unusual (a large jump), so a notice was recorded: "${result.notices[0].details}"`,
+  );
+});
+
+Deno.test("Inside a safe zone, only weak reasons (low accuracy) raise no notice", async () => {
+  const weak = { status: 200, body: { ready: true, is_anomaly: true, anomaly_score: 0.7, reasons: ["low location accuracy"] } };
+  const result = await review({ point: { latitude: HOME.latitude, longitude: HOME.longitude }, points: 120, hoursApart: 3 }, weak);
+  assertEquals(result.calls.length, 1);
   assertEquals(result.notices.length, 0);
-  recordActual("CASE-061", "A point inside the enabled Home zone was not sent to the AI service and no notice was created.");
 });
 
 Deno.test("CASE-062: Another unusual point arrives within 15 minutes of a notice", async () => {

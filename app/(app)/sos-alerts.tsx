@@ -90,6 +90,11 @@ type AlertRow = {
 
   is_test:boolean;
 
+  // Set after 10 unanswered re-alerts (migration 20261203).
+  escalated_at?:string|null;
+
+  escalated_to?:{ name:string; phone:string|null; pushed:boolean }[]|null;
+
 };
 
 
@@ -233,18 +238,7 @@ export default function SosAlertsScreen(){
 
         .from("sos_alerts")
 
-        .select(
-          `
-          id,
-          activation_method,
-          status,
-          latitude,
-          longitude,
-          triggered_at,
-          acknowledged_at,
-          is_test
-          `
-        )
+        .select("*") // "*" also reads escalated_at once migration 20261203 is applied
 
         .eq(
           "guardian_id",
@@ -632,6 +626,17 @@ export default function SosAlertsScreen(){
                         <View style={{ flex: 1 }}>
                           <PlaceLine latitude={alert.latitude} longitude={alert.longitude} style={styles.alertMeta} />
                         </View>
+                      </View>
+                    ) : null}
+
+                    {alert.escalated_at ? (
+                      <View style={styles.alertMetaRow}>
+                        <Ionicons name="people-outline" size={15} color={colors.danger} />
+                        <Text style={[styles.alertMeta, { color: colors.danger, flex: 1 }]}>
+                          Escalated {displayTime(alert.escalated_at)} to{" "}
+                          {(alert.escalated_to ?? []).map((item) => item.name).join(", ") || "the administrator"}
+                          {(alert.escalated_to ?? []).length ? " and the administrator" : ""}
+                        </Text>
                       </View>
                     ) : null}
 

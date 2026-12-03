@@ -83,7 +83,8 @@ async function callAsChildPhone<T>(
     | "push_child_phone_live"
     | "trigger_child_phone_sos"
     | "realert_child_phone_sos"
-    | "unlink_child_phone",
+    | "unlink_child_phone"
+    | "get_child_phone_emergency_numbers",
   args: Record<string, unknown> = {}
 ): Promise<T> {
   const credentials = await readCredentials();
@@ -360,6 +361,18 @@ export async function pushChildPhoneLive(
 SOS
 =====================================================
 */
+
+/** Who the phone auto-dials: the guardian, then (after escalation) the emergency contacts. */
+export type EmergencyNumbers = {
+  guardianName: string | null;
+  guardianPhone: string | null;
+  contacts: { name: string; phone: string | null; relationship: string | null }[];
+  activeSos: { id: string; escalated: boolean; escalatedAt: string | null; realertCount: number } | null;
+};
+
+export async function getChildPhoneEmergencyNumbers(): Promise<EmergencyNumbers> {
+  return callAsChildPhone<EmergencyNumbers>("get_child_phone_emergency_numbers");
+}
 
 export async function triggerChildPhoneSos(): Promise<ChildMobileSosAlert> {
   return callAsChildPhone<ChildMobileSosAlert>("trigger_child_phone_sos");

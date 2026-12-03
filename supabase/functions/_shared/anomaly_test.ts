@@ -1,7 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
-import { isInsideSafeZone, reviewAnomaly, thinHistory } from "./anomaly.ts";
+import { insideZoneNotice, isInsideSafeZone, reviewAnomaly, safeZoneAt, thinHistory } from "./anomaly.ts";
 
 // Run: deno test --allow-env --allow-net=jsr.io supabase/functions/_shared/anomaly_test.ts
 
@@ -121,9 +121,23 @@ Deno.test("a point beyond the radius is outside the safe zone", () => {
   assertEquals(isInsideSafeZone(10.27268, 123.942459, []), false);
 });
 
-Deno.test("no AI call and no notice inside a safe zone", async () => {
+Deno.test("inside a safe zone the AI still reviews the point; a strong reason creates a notice", async () => {
+  // Panel comment 2026-12-03: unusual movement is also detected inside a zone.
   const result = await review({ latitude: 10.27268, longitude: 123.942459 });
-  assertEquals(result, { aiCalls: 0, notices: 0 });
+  assertEquals(result, { aiCalls: 1, notices: 1 });
+});
+
+Deno.test("inside a safe zone only strong reasons count", () => {
+  assertEquals(insideZoneNotice(["low location accuracy", "long gap since the previous location"]), []);
+  assertEquals(insideZoneNotice(["low location accuracy", "activity at an unusual hour"]), ["activity at an unusual hour"]);
+  assertEquals(insideZoneNotice(undefined), []);
+});
+
+Deno.test("the smallest zone is used when zones overlap", () => {
+  const school = { name: "School", latitude: 10.27268, longitude: 123.942459, radius_meters: 500 };
+  const room = { name: "Classroom", latitude: 10.27268, longitude: 123.942459, radius_meters: 40 };
+  assertEquals(safeZoneAt(10.27268, 123.942459, [school, room])?.name, "Classroom");
+  assertEquals(safeZoneAt(10.4, 124.1, [school, room]), null);
 });
 
 Deno.test("outside a safe zone the AI result creates a notice", async () => {

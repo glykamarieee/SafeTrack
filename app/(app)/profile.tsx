@@ -25,6 +25,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
 import { useAuthStore } from "../../store/authStore";
+import { useSelectedChild } from "../../hooks/useSelectedChild";
 import { supabase } from "../../lib/supabase";
 import { getProfileAvatarUrl } from "../../services/profileAvatarService";
 
@@ -148,6 +149,9 @@ export default function ProfileScreen(){
     );
 
   const [signingOut, setSigningOut] = useState(false);
+  // Every registered child, and the one being looked at (shared with Home).
+  const { child: selectedChild, children: allChildren, select: selectChild } = useSelectedChild();
+  const selectedId = selectedChild?.id ?? null;
 
 
 
@@ -263,6 +267,8 @@ export default function ProfileScreen(){
           auth.user.id
         )
 
+        // The child chosen on Home/Location (several children), else the first.
+        .match(selectedId ? { id: selectedId } : {})
         .order(
           "created_at",
           {
@@ -485,7 +491,7 @@ export default function ProfileScreen(){
     }
 
 
-  },[]);
+  },[selectedId]);
 
 
 
@@ -587,7 +593,27 @@ export default function ProfileScreen(){
           </Entrance>
 
           <Entrance index={2} style={styles.group}>
-            <Text variant="legend" style={styles.groupTitle}>Child profile</Text>
+            <Text variant="legend" style={styles.groupTitle}>
+              {allChildren.length > 1 ? `Your children (${allChildren.length})` : "Child profile"}
+            </Text>
+            {allChildren.length > 1 ? (
+              // Several children: tap one to look at it here and on every screen.
+              <View style={[styles.card, styles.childList]}>
+                {allChildren.map((item, index) => {
+                  const selected = item.id === selectedId;
+                  return (
+                    <Row
+                      key={item.id}
+                      icon={selected ? "checkmark-circle" : "person-circle-outline"}
+                      title={item.fullName}
+                      detail={`${selected ? "Selected · " : ""}${item.age} years old · ${trackingLabel(item.trackingSource as ChildInfo["trackingSource"])}`}
+                      onPress={() => selectChild(item.id)}
+                      last={index === allChildren.length - 1}
+                    />
+                  );
+                })}
+              </View>
+            ) : null}
             <View style={styles.card}>
               <Row
                 icon="person-outline"
@@ -612,8 +638,25 @@ export default function ProfileScreen(){
                       : "/(auth)/child-registration",
                   );
                 }}
-                last
+                last={!child}
               />
+              {child ? (
+                <Row
+                  icon="call-outline"
+                  title="Emergency contacts"
+                  detail="Who gets an unanswered SOS, and who the device calls"
+                  onPress={() => router.push("/(app)/emergency-contacts")}
+                />
+              ) : null}
+              {child ? (
+                <Row
+                  icon="person-add-outline"
+                  title="Add another child"
+                  detail="Register a second child and switch between them"
+                  onPress={() => router.push({ pathname: "/(auth)/child-registration", params: { add: "1" } })}
+                  last
+                />
+              ) : null}
             </View>
           </Entrance>
 
@@ -690,6 +733,7 @@ const useStyles = makeStyles((c, scheme) =>
     body: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: space.gutter, marginTop: space.lg, gap: space.xl },
     group: { gap: space.sm },
     groupTitle: { marginLeft: space.xs },
+    childList: { marginBottom: space.sm },
     card: {
       backgroundColor: c.surface,
       borderRadius: radius.md,

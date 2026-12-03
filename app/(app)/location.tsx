@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
 import { useSelectedChild } from "../../hooks/useSelectedChild";
+import { ChildSwitcher } from "../../components/common/ChildSwitcher";
 import { usePlaceDetails } from "../../hooks/usePlaceDetails";
 import { useChildLive } from "../../hooks/useChildLive";
 import { recentTrail } from "../../components/location/footprints";
@@ -71,6 +72,8 @@ export default function LocationScreen() {
   const guardianId = useAuthStore((state) => state.guardian?.id);
   const loadZones = useGeofenceStore((state) => state.load);
   const sosAlerts = useSosStore((state) => state.alerts);
+  // Every child's active SOS, for the red dot on the child chips.
+  const activeAll = useSosStore((state) => state.activeAll);
   const loadSos = useSosStore((state) => state.loadForChild);
 
   const trackingSource = primaryChild?.trackingSource ?? "mobile";
@@ -171,7 +174,7 @@ export default function LocationScreen() {
         networkType={watch?.networkType ?? null}
         overlays={false}
         bottomInset={location ? 300 : undefined}
-        topInset={location ? 100 + insets.top : 0}
+        topInset={location ? (role !== "child" ? 152 : 100) + insets.top : 0}
         trail={recent.path}
         footprints={recent.footprints}
         mode={details.motion?.mode ?? null}
@@ -209,6 +212,15 @@ export default function LocationScreen() {
             <Ionicons name={loading ? "sync-outline" : "refresh"} size={18} color="#FFFFFF" />
           </Pressable>
         </Animated.View>
+        {role !== "child" ? (
+          // Swap children right on the map; the map, status and live stream follow.
+          <ChildSwitcher
+            alertChildIds={activeAll.map((item) => item.childId)}
+            style={[styles.switcher, wide && styles.narrow]}
+            tone="dark"
+            showAdd
+          />
+        ) : null}
       </SafeAreaView>
 
       {location ? (
@@ -306,6 +318,7 @@ const useStyles = makeStyles((c, scheme) =>
       ...shadow(scheme, "float"),
     },
     topRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.md },
+    switcher: { marginTop: space.sm },
     statusTile: { width: 52, height: 52, borderRadius: 16, alignItems: "center", justifyContent: "center" },
     topDetail: { color: "#BFD8C9" },
     refresh: {

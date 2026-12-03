@@ -222,6 +222,10 @@ export interface SosAlert {
 
   realertCount?: number;
 
+  /** When the unanswered SOS was escalated to the emergency contacts and the admin. */
+  escalatedAt?: string | null;
+  escalatedTo?: { name: string; phone: string | null; pushed: boolean }[];
+
   createdAt?: string | null;
 }
 
