@@ -14,6 +14,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 
 import { useSelectedChild } from "../../hooks/useSelectedChild";
+import { ChildSwitcher } from "../../components/common/ChildSwitcher";
 import { PlaceLine } from "../../components/location/PlaceLine";
 import { describeMotion } from "../../lib/travelMode";
 import { useAuthStore } from "../../store/authStore";
@@ -519,29 +520,8 @@ export default function HistoryScreen() {
           </View>
         </View>
 
-        {children.length > 1 ? (
-          <View style={styles.childRow}>
-            {children.map((item) => {
-              const selected = item.id === child?.id;
-              return (
-                <Pressable
-                  key={item.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  onPress={() => setChildId(item.id)}
-                  style={[styles.childChip, selected && styles.childChipSelected]}
-                >
-                  <View style={[styles.childDot, { backgroundColor: colorFor(item.fullName) }]}>
-                    <Text style={styles.childDotText}>{initialsOf(item.fullName)}</Text>
-                  </View>
-                  <Text numberOfLines={1} style={[styles.childChipText, selected && styles.childChipTextSelected]}>
-                    {item.fullName}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
+        {/* The monitored child is chosen on Select Child to Monitor (1:1 monitoring). */}
+        <ChildSwitcher />
 
         <View style={styles.dateDeck}>
           <Pressable
