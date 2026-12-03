@@ -37,7 +37,7 @@ describe("multiple children", () => {
     await render(<ChildSwitcher showAdd />);
     expect(screen.getByLabelText("Ana Cruz")).toBeTruthy();
     expect(screen.getByLabelText("Ben Cruz")).toBeTruthy();
-    expect(screen.getByLabelText("Register another child")).toBeTruthy();
+    expect(screen.getByLabelText("Register another child, free plan limit reached")).toBeTruthy();
   });
 
   it("with one child, still offers Add child so a second can be registered", async () => {
@@ -67,6 +67,26 @@ describe("multiple children", () => {
     setChildren([ana, ben]);
     await render(<ChildSwitcher showAdd alertChildIds={["child-ben"]} />);
     expect(screen.getByLabelText("Ben Cruz, active SOS")).toBeTruthy();
+  });
+
+  it("free plan: with 2 children, Add child shows the subscription notice instead of registration", async () => {
+    const { Alert } = require("react-native");
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    router.push.mockClear();
+    setChildren([ana, ben]);
+    await render(<ChildSwitcher showAdd />);
+    await act(async () => fireEvent.press(screen.getByLabelText("Register another child, free plan limit reached")));
+    expect(router.push).not.toHaveBeenCalledWith({ pathname: "/(auth)/child-registration", params: { add: "1" } });
+    expect(alert).toHaveBeenCalledWith(
+      "Child limit reached",
+      "The free plan supports up to 2 child profiles. Upgrade your plan to monitor more children.",
+      expect.any(Array),
+    );
+    // "View plans" opens the Plans screen.
+    const buttons = alert.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+    buttons.find((b) => b.text === "View plans")!.onPress!();
+    expect(router.push).toHaveBeenCalledWith("/(app)/plans");
+    alert.mockRestore();
   });
 
   it("screens without Add (e.g. Notifications) hide the chips when there is only one child", async () => {

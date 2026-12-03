@@ -369,6 +369,14 @@ the Expo app.
   for its rows, and has "Add another child". The database always allowed
   several children per guardian; only the UI was missing.
   Tests: `__tests__/dashboard/multi-child.test.tsx` (mocked, no rows).
+- **Free plan: 2 child profiles (2026-12-03):** `lib/childPlan.ts`
+  (`FREE_CHILD_LIMIT = 2`, `openAddChild`, `showChildLimitNotice`). At the limit
+  "Add child" shows "Child limit reached" → View plans → `app/(app)/plans.tsx`
+  (Free current plan; Family Plus "Request upgrade" by email, no online payment).
+  Profile shows "Child profiles (N of 2)". The database enforces it: trigger
+  `person_relationships_child_limit` (migration `20261203b_free_plan_two_children.sql`,
+  applied and verified live) refuses a new active link beyond 2 active children
+  with HINT `child_limit`; existing extra children (unit-test account) are kept.
 
 ## SOS escalation and auto-dial (panel comments, 2026-12-03)
 
