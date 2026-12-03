@@ -360,6 +360,45 @@ the Expo app.
   are shared by Home, Location, Safety (SOS alerts), Notifications, AI notices,
   Safe Zones and History; `sosStore.activeAll` holds every child's active SOS for
   the Home banner and the switcher dots.
+- **Multiple children (panel comment, 2026-12-03):** Home and Location pass
+  `showAdd`, so the chips show even with one child and end with "Add child"
+  (opens `/(auth)/child-registration?add=1`). That screen becomes "Register
+  another child" with Cancel when the guardian already has children, and after
+  saving it refreshes `linkedChildren` and selects the new child. Profile lists
+  every child ("Your children (N)"; tap = select), follows the selected child
+  for its rows, and has "Add another child". The database always allowed
+  several children per guardian; only the UI was missing.
+  Tests: `__tests__/dashboard/multi-child.test.tsx` (mocked, no rows).
+
+## SOS escalation and auto-dial (panel comments, 2026-12-03)
+
+Migration `20261203_sos_escalation_autodial.sql` (run by the user in the SQL Editor):
+
+- **Emergency contacts:** `child_emergency_contacts` (name, phone and/or a
+  secondary guardian's SafeTrack account via `contact_person_id`; up to 5 per
+  child). Guardian RPCs `list_/add_/remove_my_child_emergency_contact`; screen
+  `app/(app)/emergency-contacts.tsx` (Profile → Emergency contacts).
+- **Guardian number:** `set_my_phone_number` (Edit Profile, "Mobile number (for
+  SOS calls)"); stored in `persons.phone_number`.
+- **Escalation:** trigger `sos_alerts_escalate` (before update of
+  `realert_count`) sets `sos_alerts.escalated_at` + `escalated_to` when an
+  active SOS reaches 10 re-alerts; `sos_alerts_notify_escalation` (after update
+  of `realert_count`, because a column trigger never fires for a column set by
+  another trigger) pushes every contact with an account ("ESCALATED SOS: …",
+  type `sos`, always sent) and tells the primary guardian. The sos-realert edge
+  function is unchanged. Guardian SOS cards show "Escalated … to …"; the admin
+  Home shows a red "escalated SOS" panel (`fetchEscalatedSos`).
+- **Auto-dial:** `get_watch_emergency_numbers` / `get_child_phone_emergency_numbers`
+  return the guardian's number, the contacts and `activeSos.escalated`. The
+  child phone (`lib/autoDial.ts`, `expo-intent-launcher`, CALL_PHONE via
+  `plugins/withCallPhone.js`) calls the guardian right after the SOS and the
+  first contact once escalated (checked every 20 s). The watch
+  (`AutoDialer.kt`, `SosController.startAutoDial`, checked every 30 s) does the
+  same but can only call with an active eSIM (LTE SM-L325F); without one it
+  logs "no mobile line" and the push still goes out.
+- Tests: `__tests__/sos/auto-dial-escalation.test.ts` (mocked),
+  watch `AutoDialTest.kt`. Check after running the migration:
+  `supabase/checks/escalation-check.sql`.
 
 ## Maps
 

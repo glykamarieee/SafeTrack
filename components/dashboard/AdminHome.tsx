@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Animated, Easing, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -13,6 +13,8 @@ import {
 import {
   fetchAdminActivityFeed,
   fetchAdminWeek,
+  fetchEscalatedSos,
+  type EscalatedSos,
   type AdminActivityItem,
   type AdminDayCount,
 } from "../../services/adminRecordsService";
@@ -81,6 +83,7 @@ export function AdminHome() {
   const [devices, setDevices] = useState<AdminSmartwatchDevice[]>([]);
   const [week, setWeek] = useState<AdminDayCount[] | null>(null);
   const [feed, setFeed] = useState<AdminActivityItem[] | null>(null);
+  const [escalated, setEscalated] = useState<EscalatedSos[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,12 +92,14 @@ export function AdminHome() {
   const load = useCallback(async () => {
     try {
       setError(null);
-      const [result, deviceList, weekCounts, activity] = await Promise.all([
+      const [result, deviceList, weekCounts, activity, escalatedSos] = await Promise.all([
         fetchAdminSummaryMetrics(),
         fetchAdminSmartwatchDevices("").catch(() => [] as AdminSmartwatchDevice[]),
         fetchAdminWeek().catch(() => null),
         fetchAdminActivityFeed(10).catch(() => null),
+        fetchEscalatedSos().catch(() => [] as EscalatedSos[]),
       ]);
+      setEscalated(escalatedSos);
       setMetrics(result);
       setDevices(deviceList);
       setWeek(weekCounts);
@@ -200,6 +205,58 @@ export function AdminHome() {
           </View>
         </LinearGradient>
       </Rise>
+
+      {/* Escalated SOS: 10 re-alerts with no answer from the guardian. */}
+      {escalated.length ? (
+        <Rise index={1}>
+          <View style={styles.escalated} accessibilityRole="alert">
+            <View style={styles.escalatedHead}>
+              <Ionicons name="warning" size={22} color="#FFFFFF" />
+              <Text variant="heading" weight="800" style={styles.escalatedTitle}>
+                {escalated.length} escalated SOS {escalated.length === 1 ? "needs" : "need"} follow-up
+              </Text>
+            </View>
+            <Text variant="caption" style={styles.escalatedSub}>
+              The guardian did not acknowledge after 10 re-alerts. The emergency contacts were alerted.
+            </Text>
+            {escalated.map((item) => (
+              <View key={item.id} style={styles.escalatedRow}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text weight="800" style={styles.escalatedName}>{item.childName}</Text>
+                  <Text variant="caption" style={styles.escalatedSub}>
+                    SOS {phTime(item.triggeredAt)} · escalated {timeAgo(item.escalatedAt)} · {item.realertCount} re-alerts
+                  </Text>
+                  <Text variant="caption" style={styles.escalatedSub}>
+                    Guardian: {item.guardianName ?? "Unknown"}{item.guardianPhone ? ` · ${item.guardianPhone}` : " · no number"}
+                  </Text>
+                  <Text variant="caption" style={styles.escalatedSub}>
+                    Contacts: {item.contacts.length ? item.contacts.map((c) => `${c.name}${c.phone ? ` (${c.phone})` : ""}`).join(", ") : "none saved"}
+                  </Text>
+                  {item.latitude != null && item.longitude != null ? (
+                    <Text variant="caption" style={styles.escalatedSub}>
+                      Last location: {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
+                    </Text>
+                  ) : null}
+                </View>
+                <View style={styles.escalatedActions}>
+                  {item.guardianPhone ? (
+                    <Button label="Call guardian" size="sm" variant="secondary" icon="call" onPress={() => void Linking.openURL(`tel:${item.guardianPhone}`)} />
+                  ) : null}
+                  {item.latitude != null && item.longitude != null ? (
+                    <Button
+                      label="Map"
+                      size="sm"
+                      variant="glass"
+                      icon="navigate"
+                      onPress={() => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${item.latitude},${item.longitude}`)}
+                    />
+                  ) : null}
+                </View>
+              </View>
+            ))}
+          </View>
+        </Rise>
+      ) : null}
 
       {/* Figures. */}
       <View style={[styles.figures, width < 1100 && styles.figuresStacked]}>
@@ -761,6 +818,22 @@ const useStyles = makeStyles((c, scheme) => {
     errorCard: { ...card, width: "100%", maxWidth: 440, padding: 28, gap: 12, alignItems: "center" },
     errorIcon: { width: 56, height: 56, borderRadius: 18, alignItems: "center", justifyContent: "center" },
 
+    escalated: { marginTop: space.md, borderRadius: 22, padding: 20, gap: 6, backgroundColor: "#8F1D14" },
+    escalatedHead: { flexDirection: "row", alignItems: "center", gap: 10 },
+    escalatedTitle: { color: "#FFFFFF", flex: 1 },
+    escalatedSub: { color: "#FFD9D4" },
+    escalatedName: { color: "#FFFFFF" },
+    escalatedRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: 12,
+      marginTop: 10,
+      paddingTop: 12,
+      borderTopWidth: 1,
+      borderTopColor: "rgba(255,255,255,0.18)",
+    },
+    escalatedActions: { flexDirection: "row", gap: 8 },
     hero: { borderRadius: 28, overflow: "hidden", paddingHorizontal: 32, paddingVertical: 30, flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: 20 },
     heroGlow: { position: "absolute", width: 420, height: 420, borderRadius: 210, right: -120, top: -220, backgroundColor: "rgba(61,220,132,0.12)" },
     heroCopy: { flex: 1, minWidth: 280, gap: 6 },

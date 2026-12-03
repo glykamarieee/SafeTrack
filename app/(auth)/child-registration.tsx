@@ -20,6 +20,7 @@ import {
 } from "@expo/vector-icons";
 
 import { useAuthStore } from "../../store/authStore";
+import { selectChild } from "../../hooks/useSelectedChild";
 
 import {
   completeChildRegistration,
@@ -92,6 +93,15 @@ export default function ChildRegistrationScreen(){
 const router = useRouter();
 
 const logout = useAuthStore((state) => state.logout);
+
+// A guardian who already has a child is adding another one (from the
+// "Add child" chip or Profile): no step counter, and Cancel instead of Log out.
+const existingChildren = useAuthStore((state) => state.linkedChildren);
+const adding = existingChildren.length > 0;
+
+const cancelAdding = () => {
+  router.replace("/(app)/home");
+};
 
 // A new guardian can stop here and register the child later (before
 // 2026-11-13 this screen had no way out).
@@ -240,7 +250,9 @@ watchId.trim().toUpperCase(),
 });
 
 
-
+// Show the new child everywhere at once (Home, Location, chips).
+await useAuthStore.getState().refreshLinkedChildren().catch(() => undefined);
+selectChild(result.child.id);
 
 
 router.push({
@@ -317,10 +329,14 @@ setLoading(false);
 return (
   <AuthShell
     compact
-    step={{ current: 2, total: 2 }}
-    eyebrow="Guardian setup"
-    title="Register your child"
-    subtitle="Add your child's details and choose how SafeTrack follows their location."
+    step={adding ? undefined : { current: 2, total: 2 }}
+    eyebrow={adding ? "Add a child" : "Guardian setup"}
+    title={adding ? "Register another child" : "Register your child"}
+    subtitle={
+      adding
+        ? "Each child has their own device and safe zones. Switch between children from Home or Location."
+        : "Add your child's details and choose how SafeTrack follows their location."
+    }
   >
     <View style={styles.section}>
       <Text variant="legend">Child information</Text>
@@ -374,7 +390,11 @@ return (
     {error ? <Notice tone="error">{error}</Notice> : null}
 
     <Button label={loading ? "Registering…" : "Register child"} iconRight="arrow-forward" size="lg" loading={loading} onPress={() => void registerChild()} />
-    <Button label="Not now? Log out" variant="ghost" onPress={() => void logOut()} />
+    {adding ? (
+      <Button label="Cancel" variant="ghost" onPress={cancelAdding} />
+    ) : (
+      <Button label="Not now? Log out" variant="ghost" onPress={() => void logOut()} />
+    )}
   </AuthShell>
 );
 }

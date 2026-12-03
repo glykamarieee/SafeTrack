@@ -15,6 +15,8 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { useChildMobileStore } from "../../store/childMobileStore";
 import { playSound } from "../../lib/sounds";
+import { autoDial, numberToCall } from "../../lib/autoDial";
+import { getChildPhoneEmergencyNumbers, type EmergencyNumbers } from "../../services/childMobileService";
 import {
   childColors as colors,
   childRadius as radius,
@@ -53,6 +55,31 @@ export default function ChildSosScreen() {
   const [countdown, setCountdown] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const countdownRef = useRef<number | null>(null);
+  // Auto-dial (chairman's comment): who was called for which SOS, so each
+  // call happens once: the guardian after sending, the first emergency contact
+  // after escalation.
+  const [numbers, setNumbers] = useState<EmergencyNumbers | null>(null);
+  const [callNote, setCallNote] = useState<string | null>(null);
+  const dialed = useRef<{ sosId: string | null; guardian: boolean; escalation: boolean }>({ sosId: null, guardian: false, escalation: false });
+
+  const callFor = useCallback(async (escalated: boolean) => {
+    try {
+      const latest = await getChildPhoneEmergencyNumbers();
+      setNumbers(latest);
+      const target = numberToCall(latest, escalated);
+      if (!target) {
+        setCallNote(escalated ? "No emergency contact number is saved." : "Your guardian has not saved a phone number yet.");
+        return;
+      }
+      const name = escalated
+        ? latest.contacts.find((item) => item.phone === target)?.name ?? "your emergency contact"
+        : latest.guardianName ?? "your guardian";
+      const how = await autoDial(target);
+      setCallNote(how === "calling" ? `Calling ${name}…` : how === "dialer" ? `Tap call to reach ${name}.` : null);
+    } catch {
+      setCallNote(null);
+    }
+  }, []);
 
   useEffect(() => {
     countdownRef.current = countdown;
@@ -76,7 +103,10 @@ export default function ChildSosScreen() {
       setSending(true);
       await triggerSos();
       playSound("sosSent");
-      Alert.alert("SOS Sent", "Your Guardian has received the emergency alert.");
+      Alert.alert("SOS Sent", "Your Guardian has received the emergency alert. SafeTrack is calling them now.");
+      // Call the guardian right away (auto-dial).
+      dialed.current = { sosId: null, guardian: true, escalation: false };
+      void callFor(false);
     } catch (error) {
       playSound("error");
       Alert.alert(
@@ -86,7 +116,7 @@ export default function ChildSosScreen() {
     } finally {
       setSending(false);
     }
-  }, [sending, triggerSos]);
+  }, [sending, triggerSos, callFor]);
 
   // A tick for each second of the countdown.
   useEffect(() => {
@@ -130,6 +160,30 @@ export default function ChildSosScreen() {
     return () => clearInterval(timer);
   }, [activeSos, recordRealert]);
 
+  // While the SOS stays active, check every 20 s whether it was escalated
+  // (10 re-alerts with no answer); then call the first emergency contact once.
+  useEffect(() => {
+    if (!activeSos || activeSos.status !== "active") return;
+    if (dialed.current.sosId !== activeSos.id) {
+      dialed.current = { sosId: activeSos.id, guardian: dialed.current.guardian, escalation: false };
+    }
+    const check = async () => {
+      try {
+        const latest = await getChildPhoneEmergencyNumbers();
+        setNumbers(latest);
+        if (latest.activeSos?.escalated && !dialed.current.escalation) {
+          dialed.current.escalation = true;
+          void callFor(true);
+        }
+      } catch {
+        // Next check.
+      }
+    };
+    void check();
+    const timer = setInterval(() => void check(), 20_000);
+    return () => clearInterval(timer);
+  }, [activeSos?.id, activeSos?.status, callFor]);
+
   const beginCountdown = () => {
     if (
       activeSos?.status === "active" ||
@@ -170,6 +224,23 @@ export default function ChildSosScreen() {
             <Text style={styles.activeBody}>
               SafeTrack will continue its configured re-alert process while this SOS remains active.
             </Text>
+
+            {callNote || numbers?.activeSos?.escalated ? (
+              <Text style={styles.activeBody}>
+                {numbers?.activeSos?.escalated ? "No answer yet, so your emergency contacts were alerted. " : ""}
+                {callNote ?? ""}
+              </Text>
+            ) : null}
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Call my guardian"
+              onPress={() => void callFor(Boolean(numbers?.activeSos?.escalated))}
+              style={({ pressed }) => [styles.callButton, pressed && styles.pressed]}
+            >
+              <Ionicons name="call" size={18} color={colors.dangerDeep} />
+              <Text style={styles.callText}>{numbers?.activeSos?.escalated ? "Call emergency contact" : "Call my guardian"}</Text>
+            </Pressable>
 
             <View style={styles.activeFacts}>
               <Fact label="SENT" value={formatTime(activeSos?.triggeredAt)} />
@@ -237,7 +308,7 @@ export default function ChildSosScreen() {
           <View style={styles.flex}>
             <Text style={styles.guidanceTitle}>What happens after SOS is sent?</Text>
             <Text style={styles.guidanceText}>
-              SafeTrack records the SOS and notifies your linked Guardian using the existing alert process. It does not automatically contact emergency services.
+              SafeTrack notifies your Guardian and calls their phone. If no one answers after 10 re-alerts, your emergency contacts and the administrator are alerted and the first contact is called.
             </Text>
           </View>
         </View>
@@ -330,6 +401,17 @@ const useStyles = makeStyles((__c) => {
   activeKicker: { color: "rgba(255,255,255,0.78)", fontSize: 9.5, fontWeight: "900", letterSpacing: 1.2, marginTop: 22 },
   activeTitle: { color: colors.white, fontSize: 26, fontWeight: "900", marginTop: 4 },
   activeBody: { color: "rgba(255,255,255,0.84)", fontSize: 12.5, lineHeight: 19, marginTop: 8 },
+  callButton: {
+    minHeight: 46,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 16,
+    borderRadius: radius.pill,
+    backgroundColor: colors.white,
+  },
+  callText: { color: colors.dangerDeep, fontSize: 13, fontWeight: "900" },
   activeFacts: {
     flexDirection: "row",
     marginTop: 22,

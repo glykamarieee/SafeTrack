@@ -24,6 +24,7 @@ import {
 } from "../../services/profileAvatarService";
 import { useAuthStore } from "../../store/authStore";
 import { supabase } from "../../lib/supabase";
+import { phoneProblem, setMyPhoneNumber } from "../../services/emergencyContactsService";
 import {
   guardianColors as colors,
   guardianRadius as radius,
@@ -42,6 +43,8 @@ export default function EditGuardianProfileScreen() {
   const [id, setId] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  // The number the child's watch or phone auto-dials after an SOS.
+  const [phone, setPhone] = useState("");
   const [path, setPath] = useState<string | null>(null);
   const [avatar, setAvatar] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -58,7 +61,7 @@ export default function EditGuardianProfileScreen() {
 
       const { data, error: profileError } = await supabase
         .from("persons")
-        .select("id,full_name,email,avatar_path")
+        .select("id,full_name,email,avatar_path,phone_number")
         .eq("id", auth.user.id)
         .maybeSingle();
 
@@ -66,6 +69,7 @@ export default function EditGuardianProfileScreen() {
       setId(auth.user.id);
       setName(data?.full_name ?? String(auth.user.user_metadata?.full_name ?? "Guardian"));
       setEmail(data?.email ?? auth.user.email ?? "");
+      setPhone(data?.phone_number ?? "");
       setPath(data?.avatar_path ?? null);
       setAvatar(await getProfileAvatarUrl(data?.avatar_path));
     } catch (reason) {
@@ -99,6 +103,11 @@ export default function EditGuardianProfileScreen() {
       Alert.alert("Check your details", "Enter your full name and a valid email address.");
       return;
     }
+    const badPhone = phoneProblem(phone);
+    if (badPhone) {
+      Alert.alert("Check your phone number", badPhone);
+      return;
+    }
 
     setSaving(true);
     try {
@@ -117,6 +126,8 @@ export default function EditGuardianProfileScreen() {
         p_avatar_path: nextPath,
       });
       if (dbError) throw dbError;
+
+      await setMyPhoneNumber(phone);
 
       // The map's "You" marker and the Profile header read the guardian from
       // the auth store: update it so the new photo and name show at once.
@@ -217,6 +228,25 @@ export default function EditGuardianProfileScreen() {
               autoCorrect={false}
             />
           </View>
+
+          <Text style={styles.label}>Mobile number (for SOS calls)</Text>
+          <View style={styles.inputShell}>
+            <View style={styles.fieldIcon}>
+              <Ionicons name="call-outline" size={19} color={colors.primaryDark} />
+            </View>
+            <TextInput
+              value={phone}
+              onChangeText={setPhone}
+              style={styles.input}
+              keyboardType="phone-pad"
+              placeholder="09171234567"
+              accessibilityLabel="Mobile number for SOS calls"
+              autoCorrect={false}
+            />
+          </View>
+          <Text style={styles.note}>
+            When your child sends an SOS, their watch or phone automatically calls this number.
+          </Text>
 
           <View style={styles.noteBand}>
             <Ionicons name="information-circle-outline" size={18} color={colors.primaryDark} />

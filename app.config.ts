@@ -32,6 +32,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       "@rnmapbox/maps",
       // Email links reach the app even after Android closed it (plugins/withLinkIntent.js).
       "./plugins/withLinkIntent",
+      // SOS auto-dial from the child phone (plugins/withCallPhone.js).
+      "./plugins/withCallPhone",
       [
         "expo-notifications",
         {

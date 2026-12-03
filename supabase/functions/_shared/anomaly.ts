@@ -6,6 +6,7 @@ const ANOMALY_EVENT_TYPE = "possible_anomaly";
 const LOCATION_COLUMNS = "latitude, longitude, accuracy_meters, source, recorded_at";
 
 type SafeZone = {
+  name?: unknown;
   latitude: unknown;
   longitude: unknown;
   radius_meters: unknown;
@@ -62,6 +63,32 @@ export function isInsideSafeZone(
   );
 }
 
+/** The zone the point is in (the smallest one when zones overlap), or null. */
+export function safeZoneAt(latitude: number, longitude: number, zones: SafeZone[]): SafeZone | null {
+  const inside = zones.filter((zone) =>
+    metersBetween(latitude, longitude, Number(zone.latitude), Number(zone.longitude)) <= Number(zone.radius_meters)
+  );
+  inside.sort((a, b) => Number(a.radius_meters) - Number(b.radius_meters));
+  return inside[0] ?? null;
+}
+
+/**
+ * Inside a safe zone (panel comment, 2026-12-03) the AI still reviews the
+ * point, but a notice needs a strong reason: travelling fast, a big jump or an
+ * unusual hour. "Low location accuracy" or "long gap" alone is normal indoors
+ * (Wi-Fi fixes, a watch charging at home), so it raises nothing there.
+ */
+export const INSIDE_ZONE_REASONS = [
+  "unusually high travel speed",
+  "large distance from the previous location",
+  "activity at an unusual hour",
+];
+
+export function insideZoneNotice(reasons: unknown): string[] {
+  const list = Array.isArray(reasons) ? reasons.map(String) : [];
+  return list.filter((reason) => INSIDE_ZONE_REASONS.includes(reason));
+}
+
 export async function reviewAnomaly(args: {
   supabase: SupabaseClient;
   childId: string;
@@ -98,20 +125,20 @@ export async function reviewAnomaly(args: {
   const longitude = Number(current.longitude);
   const recordedAt = current.recorded_at as string;
 
-  // A child inside one of their own safe zones is where the Guardian expects
-  // them, so no unusual-movement notice is raised. If the zones can't be read,
-  // the review still runs: a missed notice is worse than an extra one.
+  // Inside one of the child's own safe zones the review still runs (panel
+  // comment, 2026-12-03: "detect unusual movement even within a safe zone"),
+  // with a stricter rule for raising a notice (insideZoneNotice). If the zones
+  // can't be read, the point is treated as outside: a missed notice is worse
+  // than an extra one.
   const { data: zones, error: zonesError } = await supabase
     .from("geofences")
-    .select("latitude, longitude, radius_meters")
+    .select("name, latitude, longitude, radius_meters")
     .eq("child_id", childId)
     .eq("is_enabled", true);
 
-  if (zonesError) {
-    console.error("AI safe-zone query failed", zonesError);
-  } else if (isInsideSafeZone(latitude, longitude, zones ?? [])) {
-    return;
-  }
+  if (zonesError) console.error("AI safe-zone query failed", zonesError);
+  const zone = zonesError ? null : safeZoneAt(latitude, longitude, zones ?? []);
+  const zoneName = zone ? String(zone.name ?? "a safe zone") : null;
 
   const { data: recentNotice } = await supabase
     .from("geofence_events")
@@ -199,10 +226,17 @@ export async function reviewAnomaly(args: {
 
   if (!result.ready || !result.is_anomaly) return;
 
-  const details =
-    Array.isArray(result.reasons) && result.reasons.length > 0
-      ? `Possible unusual movement: ${result.reasons.join(", ")}. Advisory only.`
-      : "Possible unusual movement detected from available location history. Advisory only.";
+  let details: string;
+  if (zoneName) {
+    const strong = insideZoneNotice(result.reasons);
+    if (!strong.length) return;
+    details = `Possible unusual movement inside ${zoneName}: ${strong.join(", ")}. Advisory only.`;
+  } else {
+    details =
+      Array.isArray(result.reasons) && result.reasons.length > 0
+        ? `Possible unusual movement: ${result.reasons.join(", ")}. Advisory only.`
+        : "Possible unusual movement detected from available location history. Advisory only.";
+  }
 
   const score = Number(result.anomaly_score ?? 0);
 
@@ -213,7 +247,7 @@ export async function reviewAnomaly(args: {
       geofence_id: null,
       location_log_id: locationLogId,
       event_type: ANOMALY_EVENT_TYPE,
-      title: "Unusual movement notice",
+      title: zoneName ? `Unusual movement inside ${zoneName}` : "Unusual movement notice",
       details,
       anomaly_score: score,
       latitude,

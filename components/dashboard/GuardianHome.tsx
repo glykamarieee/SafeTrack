@@ -244,7 +244,7 @@ export function GuardianHome() {
       </SafeAreaView>
 
       <View style={styles.body}>
-        <ChildSwitcher alertChildIds={activeAll.map((item) => item.childId)} style={styles.switcher} />
+        <ChildSwitcher alertChildIds={activeAll.map((item) => item.childId)} style={styles.switcher} showAdd />
         <Entrance index={0} style={styles.childCard}>
           {child ? (
             <>

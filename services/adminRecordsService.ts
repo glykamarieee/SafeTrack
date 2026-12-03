@@ -290,3 +290,54 @@ export async function fetchAdminWeek(days = 7): Promise<AdminDayCount[]> {
     }),
   );
 }
+
+/**
+ * Active SOS alerts escalated after 10 unanswered re-alerts (panel comment,
+ * 2026-12-03; migration 20261203_sos_escalation_autodial). The admin sees who
+ * the child is, the guardian's number and the emergency contacts, so the
+ * barangay/school can follow up. Empty until the migration is applied.
+ */
+export type EscalatedSos = {
+  id: string;
+  childId: string;
+  childName: string;
+  guardianName: string | null;
+  guardianPhone: string | null;
+  triggeredAt: string;
+  escalatedAt: string;
+  realertCount: number;
+  latitude: number | null;
+  longitude: number | null;
+  contacts: { name: string; phone: string | null; pushed: boolean }[];
+};
+
+export async function fetchEscalatedSos(): Promise<EscalatedSos[]> {
+  const { data, error } = await supabase
+    .from("sos_alerts")
+    .select("*")
+    .eq("status", "active")
+    .not("escalated_at", "is", null)
+    .order("escalated_at", { ascending: false })
+    .limit(20);
+  if (error) return []; // column missing before the migration
+  const rows = (data ?? []) as Record<string, any>[];
+  if (!rows.length) return [];
+
+  const ids = [...new Set(rows.flatMap((row) => [row.child_id, row.guardian_id]).filter(Boolean).map(String))];
+  const { data: people } = await supabase.from("persons").select("id, full_name, phone_number").in("id", ids);
+  const byId = new Map((people ?? []).map((person) => [String(person.id), person]));
+
+  return rows.map((row) => ({
+    id: String(row.id),
+    childId: String(row.child_id),
+    childName: byId.get(String(row.child_id))?.full_name ?? "Unknown child",
+    guardianName: byId.get(String(row.guardian_id))?.full_name ?? null,
+    guardianPhone: byId.get(String(row.guardian_id))?.phone_number ?? null,
+    triggeredAt: String(row.triggered_at),
+    escalatedAt: String(row.escalated_at),
+    realertCount: Number(row.realert_count ?? 0),
+    latitude: numberOrNull(row.latitude),
+    longitude: numberOrNull(row.longitude),
+    contacts: Array.isArray(row.escalated_to) ? row.escalated_to : [],
+  }));
+}
