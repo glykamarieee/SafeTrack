@@ -8,6 +8,7 @@ import { useSelectedChild } from "../../hooks/useSelectedChild";
 import { guardianRadius as radius } from "../../constants/guardianDesign";
 import { makeStyles } from "../../theme/ThemeProvider";
 import { guardianPalette } from "../../theme/legacy";
+import { FREE_CHILD_LIMIT, openAddChild } from "../../lib/childPlan";
 
 /**
  * One chip per registered child. The choice is shared by every guardian
@@ -79,8 +80,8 @@ export function ChildSwitcher({
       {showAdd ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Register another child"
-          onPress={() => router.push({ pathname: "/(auth)/child-registration", params: { add: "1" } })}
+          accessibilityLabel={children.length >= FREE_CHILD_LIMIT ? "Register another child, free plan limit reached" : "Register another child"}
+          onPress={() => openAddChild(router, children.length)}
           style={({ pressed }) => [styles.chip, styles.addChip, dark && styles.addChipDark, pressed && styles.pressed]}
         >
           <Ionicons name="add" size={18} style={[styles.addIcon, dark && styles.textDark]} />

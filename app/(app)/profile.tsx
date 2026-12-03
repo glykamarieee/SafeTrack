@@ -26,6 +26,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { useAuthStore } from "../../store/authStore";
 import { useSelectedChild } from "../../hooks/useSelectedChild";
+import { FREE_CHILD_LIMIT, openAddChild } from "../../lib/childPlan";
 import { supabase } from "../../lib/supabase";
 import { getProfileAvatarUrl } from "../../services/profileAvatarService";
 
@@ -594,9 +595,9 @@ export default function ProfileScreen(){
 
           <Entrance index={2} style={styles.group}>
             <Text variant="legend" style={styles.groupTitle}>
-              {allChildren.length > 1 ? `Your children (${allChildren.length})` : "Child profile"}
+              {allChildren.length ? `Child profiles (${allChildren.length <= FREE_CHILD_LIMIT ? `${allChildren.length} of ${FREE_CHILD_LIMIT}` : allChildren.length})` : "Child profile"}
             </Text>
-            {allChildren.length > 1 ? (
+            {allChildren.length > 0 ? (
               // Several children: tap one to look at it here and on every screen.
               <View style={[styles.card, styles.childList]}>
                 {allChildren.map((item, index) => {
@@ -652,8 +653,8 @@ export default function ProfileScreen(){
                 <Row
                   icon="person-add-outline"
                   title="Add another child"
-                  detail="Register a second child and switch between them"
-                  onPress={() => router.push({ pathname: "/(auth)/child-registration", params: { add: "1" } })}
+                  detail={allChildren.length >= FREE_CHILD_LIMIT ? `Free plan: ${FREE_CHILD_LIMIT} of ${FREE_CHILD_LIMIT} child profiles used · View plans` : `Free plan: ${allChildren.length} of ${FREE_CHILD_LIMIT} child profiles used`}
+                  onPress={() => openAddChild(router, allChildren.length)}
                   last
                 />
               ) : null}

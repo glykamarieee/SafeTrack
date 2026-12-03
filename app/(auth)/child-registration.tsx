@@ -21,6 +21,7 @@ import {
 
 import { useAuthStore } from "../../store/authStore";
 import { selectChild } from "../../hooks/useSelectedChild";
+import { canAddChild, FREE_CHILD_LIMIT, isChildLimitError, showChildLimitNotice } from "../../lib/childPlan";
 
 import {
   completeChildRegistration,
@@ -103,6 +104,10 @@ const cancelAdding = () => {
   router.replace("/(app)/home");
 };
 
+// Free plan: at most two child profiles. Opened another way at the limit
+// (or refused by the server), show the subscription notice instead.
+const atLimit = adding && !canAddChild(existingChildren.length);
+
 // A new guardian can stop here and register the child later (before
 // 2026-11-13 this screen had no way out).
 const logOut = async () => {
@@ -155,6 +160,11 @@ async function registerChild(){
 
 
 setError(null);
+
+if(atLimit){
+showChildLimitNotice(router);
+return;
+}
 
 
 
@@ -294,6 +304,10 @@ watchId.trim().toUpperCase(),
 catch(err){
 
 
+if(isChildLimitError(err)){
+showChildLimitNotice(router);
+setError(`The free plan supports up to ${FREE_CHILD_LIMIT} child profiles.`);
+}else{
 setError(
 
 err instanceof Error
@@ -303,6 +317,7 @@ err.message
 "Unable to register child."
 
 );
+}
 
 
 }
@@ -341,6 +356,13 @@ return (
         : "Add your child's details and choose how SafeTrack follows their location."
     }
   >
+    {atLimit ? (
+      <Notice tone="warning" title="Child limit reached">
+        {`The free plan supports up to ${FREE_CHILD_LIMIT} child profiles. Upgrade your plan to monitor more children.`}
+      </Notice>
+    ) : null}
+    {atLimit ? <Button label="View plans" icon="star-outline" variant="forest" onPress={() => router.push("/(app)/plans")} /> : null}
+
     <View style={styles.section}>
       <Text variant="legend">Child information</Text>
       <View style={styles.fieldRow}>
