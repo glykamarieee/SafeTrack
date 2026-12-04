@@ -3,6 +3,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { AuthShell } from "../../components/auth/AuthShell";
+import { EscalatedToMeBanner } from "../../components/dashboard/EscalatedToMeBanner";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 import { ChoiceCard } from "../../components/ui/ChoiceCard";
@@ -356,6 +357,8 @@ return (
         : "Add your child's details and choose how SafeTrack follows their location."
     }
   >
+    {/* A guardian with no child of their own can still be another family's emergency contact. */}
+    <EscalatedToMeBanner />
     {atLimit ? (
       <Notice tone="warning" title="Child limit reached">
         {`The free plan supports up to ${FREE_CHILD_LIMIT} child profiles. Upgrade your plan to monitor more children.`}

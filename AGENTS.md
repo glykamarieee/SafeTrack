@@ -439,6 +439,28 @@ Migration `20261203_sos_escalation_autodial.sql` (run by the user in the SQL Edi
   `__tests__/integration/escalation-live.test.ts` (live), watch `AutoDialTest.kt`. Check after running the migration:
   `supabase/checks/escalation-check.sql`.
 
+## Escalation follow-up, call log and phone AI review (2026-12-05)
+
+Migration `20261205_escalation_followup_call_log.sql` (applied by the user) and the redeployed
+`scheduled-safety-scan`:
+
+- **Secondary authorized guardian:** an emergency contact with a SafeTrack account sees active escalated
+  SOS alerts through `list_my_escalated_sos()` (screen `app/(app)/escalated-sos.tsx`, red
+  `EscalatedToMeBanner` on Home and on child registration for guardians with no child) and acknowledges
+  with `acknowledge_escalated_sos(p_alert_id)` (sets `acknowledged_by_person_id`, pushes the primary
+  guardian). The escalated push (`type: sos`, `escalated: true`) routes to that screen. The primary
+  guardian's SOS card shows "Acknowledged by … (emergency contact)" via `sos_acknowledger_name`.
+- **Call log:** `sos_call_attempts`, written by `record_child_phone_call_attempt` (child-sos.tsx after
+  `autoDial`) and `record_watch_call_attempt` (watch `SosController` via `EmergencyNumbers.callAttempt`);
+  outcomes `placed | dialer_opened | no_number | no_line | failed`.
+- **Notification attempts:** trigger `sos_alerts_log_notification_attempts` fills
+  `sos_notification_attempts` (first SOS push, each re-alert, each escalation recipient). Push delivery
+  receipts are not read.
+- **AI for phone-only children:** `_shared/phoneReview.ts` reviews each linked child phone's newest
+  mobile location; `child_mobile_devices.last_ai_review_at`. Verified live (INT-057: reviewed 8 s after sending).
+- Tests: CASE-403–415 (`__tests__/sos/followup-escalation.test.tsx`, `_shared/phoneReview_cases_test.ts`,
+  watch `RevisionCasesTest`), INT-055–057. Totals now 74 functions, 410 unit cases, 57 integration cases.
+
 ## Testing after the final oral defense (2026-12-03)
 
 New cases continue the manuscript tables; CASE-001–373 and INT-001–048 are unchanged.

@@ -18,6 +18,7 @@ import { useAnomalyStore } from "../../store/anomalyStore";
 import { useWatchStatus } from "../../hooks/useWatchStatus";
 import { LocationMapCard } from "../location/LocationMapCard";
 import { MapAwareScrollView } from "../location/MapScrollLock";
+import { EscalatedToMeBanner } from "./EscalatedToMeBanner";
 import { PullRefresh } from "../ui/PullRefresh";
 import { childRing } from "../location/zoneCircles";
 import { useZoneCircles } from "../../hooks/useZoneCircles";
@@ -244,6 +245,7 @@ export function GuardianHome() {
       </SafeAreaView>
 
       <View style={styles.body}>
+        <EscalatedToMeBanner />
         <ChildSwitcher alertChildIds={activeAll.map((item) => item.childId)} style={styles.switcher} showAdd />
         <Entrance index={0} style={styles.childCard}>
           {child ? (
