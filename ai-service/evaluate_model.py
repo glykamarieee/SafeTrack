@@ -153,6 +153,13 @@ def metrics(y_true, y_pred, scores):
 def main():
     print("Loading location history (read-only)...")
     records = get_location_data()
+    # EVAL_UNTIL (ISO time): use only the history recorded up to then, so a
+    # reported evaluation can be reproduced exactly later (new points keep arriving).
+    until = os.getenv("EVAL_UNTIL")
+    if until:
+        limit = parse(until)
+        records = [r for r in records if r.get("recorded_at") and parse(r["recorded_at"]) <= limit]
+        print(f"Using history recorded up to {until}")
     skip = test_child_ids()
 
     by_child = {}
