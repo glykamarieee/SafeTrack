@@ -161,9 +161,17 @@ the Expo app.
 - **How it is called:** `_shared/anomaly.ts` (used by `scheduled-safety-scan` and
   `anomaly-detection`) calls `POST {AI_SERVICE_URL}/score` only when
   `AI_ENABLED=true`, with header `X-SafeTrack-AI-Key: {AI_SERVICE_KEY}`. It only
-  calls once a child has 100+ earlier points spanning 14+ days, and sends at most
-  one notice per 15 minutes. It never reviews a point inside one of the child's
-  enabled safe zones.
+  calls once a child has 100+ earlier points spanning 14+ days (a design
+  threshold: the manuscript's two-week baseline, and enough points that a new
+  child gets no false alarms; both are secrets `AI_MIN_HISTORY_POINTS` /
+  `AI_MIN_BASELINE_DAYS`), and sends at most one notice per 15 minutes.
+  - **Inside a safe zone (panel comment, 2026-12-03):** the point is still
+    reviewed, but a notice needs a strong reason (`INSIDE_ZONE_REASONS`:
+    unusually high travel speed, large distance from the previous location,
+    activity at an unusual hour); low accuracy or a long gap alone raise none.
+    The notice reads "Possible unusual movement inside a safe zone: …"
+    (`safeZoneAt` picks the smallest zone when zones overlap). Before
+    2026-12-03 points inside a zone were never reviewed (CASE-061 changed).
 - **What `/score` checks:**
   - Every data endpoint is rejected unless the same `AI_SERVICE_KEY` is set in
     the service's own environment (it holds the service-role key).
@@ -176,6 +184,11 @@ the Expo app.
 - **Features:** distance, speed, the hour in **Philippine time** (UTC+8; changed
   from UTC on 2026-10-15), accuracy, interval, stationary and source. A saved
   model with a different feature count is treated as missing (`ready: false`).
+- **Evaluation (panel comment, 2026-12-03):** precision 0.768, recall 1.000,
+  F1 0.869, false-positive rate 0.031 (837 held-out normal points, 86 unusual
+  cases, 2 children with enough history). Re-run with `EVAL_UNTIL=2026-12-03T12:52:09+08:00`
+  it gives 0.761 / 1.000 / 0.864 / 0.032: one watch point recorded before the
+  cut-off reached the server later. The manuscript must quote one set.
 - **Model:** retrained on 2026-11-02 from 1,274 `location_logs` rows (7 features,
   contamination 0.02). 1,244 of those rows came from two children, so retrain once
   more children have history. Only children with 100+ records over 14+ days are scored.
@@ -186,7 +199,8 @@ the Expo app.
   | Task | Command |
   |---|---|
   | Set up | `python -m venv .venv` and `.venv\Scripts\python -m pip install -r requirements-dev.txt` |
-  | Test | `.venv\Scripts\python -m pytest -q` (21 tests; no Supabase needed) |
+  | Test | `.venv\Scripts\python -m pytest -q` (21 tests need no Supabase; `tests/test_revisions.py` (CASE-399) runs the evaluation on the live history, read-only, and is skipped without `.env`) |
+  | Evaluate | `.venv\Scripts\python evaluate_model.py` → `evaluation/results.json` + `report.md` (time-based split per child 70/30, validated labels, 5 seeds; `EVAL_UNTIL=<ISO time>` limits the history to reproduce a report) |
   | Run | `.venv\Scripts\python -m uvicorn app:app --port 8000` |
   | Retrain | `.venv\Scripts\python train_model.py` (reads all `location_logs` with the service key) |
 
@@ -334,7 +348,12 @@ the Expo app.
   `record_child_phone_location_v2` (wrappers that call the unchanged originals,
   so old watches and phones keep working; the apps fall back to the originals
   until the migration runs). Speed bands in `lib/travelMode.ts` and
-  `TravelMode.kt`; the watch adds Android Activity Recognition (optional
+  `TravelMode.kt`. **GPS wobble (2026-12-03):** a still watch reported 2-5 m/s
+  and showed "Running"; `TravelMode.jitterCheckedSpeed` now compares the net
+  move over the last 20-40 s (`LocationTracker.recentFixes`) with both fixes'
+  accuracy: within it, speed = net move / time (so 10 m in 30 s = 0.33 m/s,
+  still), unless Activity Recognition says moving. Live check: 34 of 36
+  readings still, none running (before: 50 of 73 wrongly moving); the watch adds Android Activity Recognition (optional
   "Physical activity" permission). Cars, jeeps and motorcycles are all
   "In a vehicle": GPS cannot tell them apart. "Boat" is decided in the guardian
   app when a moving point is over water.
@@ -359,15 +378,16 @@ the Expo app.
 - **Selected child:** `hooks/useSelectedChild.ts` + `components/common/ChildSwitcher.tsx`
   are shared by Home, Location, Safety (SOS alerts), Notifications, AI notices,
   Safe Zones and History; `sosStore.activeAll` holds every child's active SOS for
-  the Home banner and the switcher dots.
+  the Home banner and the red "has an active SOS" line under the Monitoring bar.
 - **Multiple children (panel comment, 2026-12-03):** Home and Location pass
-  `showAdd`, so the chips show even with one child and end with "Add child"
-  (opens `/(auth)/child-registration?add=1`). That screen becomes "Register
-  another child" with Cancel when the guardian already has children, and after
-  saving it refreshes `linkedChildren` and selects the new child. Profile lists
-  every child ("Your children (N)"; tap = select), follows the selected child
-  for its rows, and has "Add another child". The database always allowed
-  several children per guardian; only the UI was missing.
+  `showAdd`, so the Monitoring bar shows even with one child (Change → Select
+  Child to Monitor, which has Add child). Add child goes through
+  `openAddChild` (`lib/childPlan.ts`) to `/(auth)/child-registration?add=1`,
+  which becomes "Register another child" with a back arrow and Cancel; after
+  saving it refreshes `linkedChildren` and selects the new child. Profile shows
+  "Child profiles (N of 2)" with one row "Select child to monitor", plus "Add
+  another child" and "Emergency contacts", and follows the monitored child for
+  its rows. The database always allowed several children per guardian.
   Tests: `__tests__/dashboard/multi-child.test.tsx` (mocked, no rows).
 - **1:1 monitoring (chairman, 2026-12-03):** the monitored child is chosen on
   one page, `app/(app)/select-child.tsx` (Profile → Select child to monitor, or
@@ -410,9 +430,35 @@ Migration `20261203_sos_escalation_autodial.sql` (run by the user in the SQL Edi
   (`AutoDialer.kt`, `SosController.startAutoDial`, checked every 30 s) does the
   same but can only call with an active eSIM (LTE SM-L325F); without one it
   logs "no mobile line" and the push still goes out.
+- **Limitation:** carrier watch eSIMs (Smart/Globe) are postpaid only, so the
+  watch call is built in but not used; auto-dial is demonstrated on the child
+  phone (real call verified 2026-12-03; needs prepaid load on the SIM). Real
+  devices: after 10 re-alerts the child phone called the guardian (no other
+  contact saved, so the fallback was the guardian's number).
 - Tests: `__tests__/sos/auto-dial-escalation.test.ts` (mocked),
-  watch `AutoDialTest.kt`. Check after running the migration:
+  `__tests__/integration/escalation-live.test.ts` (live), watch `AutoDialTest.kt`. Check after running the migration:
   `supabase/checks/escalation-check.sql`.
+
+## Testing after the final oral defense (2026-12-03)
+
+New cases continue the manuscript tables; CASE-001–373 and INT-001–048 are unchanged.
+
+- **Unit, CASE-374–402** (29 cases, 10 new functions; totals 70 functions, 397 cases):
+  - `__tests__/dashboard/revisions-monitoring.test.tsx` (374–382, mocked: Select Child to Monitor, free plan)
+  - `__tests__/dashboard/revisions-child-limit.test.ts` (383, live: third child refused; uses `guardianNoChild`, deletes its children)
+  - `__tests__/settings/revisions-contacts.test.ts` (384–388, live: guardian number, emergency contacts)
+  - `__tests__/sos/revisions-escalation.test.tsx` (389–395, live: auto-dial with the call functions mocked, escalation, SOS card)
+  - `supabase/functions/_shared/anomaly_cases_test.ts` (396–398, Deno: inside safe zones)
+  - `ai-service/tests/test_revisions.py` (399, pytest: Isolation Forest evaluation)
+  - watch `RevisionCasesTest.kt` (400–401, JUnit: still vs walking)
+  - `__tests__/dashboard/revisions-admin.test.tsx` (402, live: admin escalated panel)
+- **Integration, INT-049–054** (total 54): `__tests__/integration/INT-049…054`, shared steps in
+  `revisionHelpers.ts` (UT Child Two's phone; every SOS acknowledged, "UT …" contacts removed).
+- Live tests ring a phone signed in as the test guardian (SOS + re-alerts). They leave the test
+  guardian's number as 09171234567 if it was that before.
+- Evidence: `automation-testing/evidence` (`capture-jest.mjs`, `render-code.mjs` now also
+  renders `runner: "gradle"`), website screens `evidence/web/revisions.evidence.spec.ts` →
+  `evidence/screens/REV-*.png`. Case tables: `C:\SAFETRACK-FINAL\Manuscript-Updates\Testing\`.
 
 ## Maps
 
@@ -794,7 +840,8 @@ and safety events for a date range, 50 per page, through
     (`gradlew.bat assembleRelease`); admin web `npx expo export --platform web`
     → `dist/` (static files, host anywhere; admin signs in at `/login`).
   - **Web is live on Vercel** (free Hobby plan, project `safetrack`):
-    https://safetrack-omega.vercel.app (admin signs in at `/login`). Redeploy with
+    https://safetrack-capstone.vercel.app (also https://safetrack-omega.vercel.app;
+    admin signs in at `/login`). Last redeployed 2026-12-03 with all panel revisions. Redeploy with
     `bash web-deploy/deploy.sh`. It moves `dist/assets/node_modules` to `assets/nm`
     because Vercel never uploads `node_modules` folders (without it every icon is an
     empty box and the app font is missing); `web-deploy/vercel.json` routes the old
@@ -806,8 +853,8 @@ and safety events for a date range, 50 per page, through
   - Don't start Metro with `CI=1` while developing: it disables file watching,
     so code changes are not picked up until Metro restarts.
 - **Wear OS app** (`C:\SAFETRACK-FINAL\safe-track-wear-os`): build and unit-test
-  with `gradlew.bat assembleDebug testDebugUnitTest` (3 unit tests, passing on
-  2026-10-15). Its RPC contract is under "Devices and pairing"; don't rename `p_*`
+  with `gradlew.bat assembleDebug testDebugUnitTest` (15 unit tests, passing on
+  2026-12-03, including `AutoDialTest`, `JitterSpeedTest` and `RevisionCasesTest`). Its RPC contract is under "Devices and pairing"; don't rename `p_*`
   parameters.
   - **Verified 2026-10-15 against the live database:** every parameter the watch
     sends to `pair_watch`, `record_watch_heartbeat`, `record_watch_location` and

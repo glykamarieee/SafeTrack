@@ -74,7 +74,8 @@ copy .env.example .env   # then fill it in; .env is git-ignored
 
 ```powershell
 .venv\Scripts\python -m uvicorn app:app --host 0.0.0.0 --port 8000   # run
-.venv\Scripts\python -m pytest -q                                     # tests (no Supabase needed)
+.venv\Scripts\python -m pytest -q                                     # tests (test_revisions.py needs .env; the rest no Supabase)
+.venv\Scripts\python evaluate_model.py                               # evaluation: precision, recall, F1, false-positive rate
 .venv\Scripts\python train_model.py                                   # retrain from location_logs
 ```
 
@@ -95,3 +96,15 @@ under Edge Functions → Secrets, set:
 
 The edge functions only call `/score` once a child has at least 100 earlier
 points spanning at least 14 days, and at most one notice per 15 minutes.
+Inside one of the child's safe zones the point is still scored, but a notice
+is written only for a strong reason (high speed, a large jump, an unusual hour).
+
+## Evaluation
+
+`evaluate_model.py` (read-only) splits each child's history by time (first 70%
+train, last 30% test), labels physically impossible real points as unusual,
+adds rule-built unusual cases from the held-out points, and repeats with 5
+seeds. It writes `evaluation/results.json` and `evaluation/report.md`. Set
+`EVAL_UNTIL=<ISO time>` to use only the history up to that time.
+Result on 2026-12-03: precision 0.768, recall 1.000, F1 0.869, false-positive
+rate 0.031 (837 normal, 86 unusual test points).
