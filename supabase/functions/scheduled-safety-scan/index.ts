@@ -1,6 +1,7 @@
 import { json, options } from "../_shared/response.ts";
 import { serviceClient } from "../_shared/supabase.ts";
 import { reviewAnomaly } from "../_shared/anomaly.ts";
+import { reviewPhoneLocations } from "../_shared/phoneReview.ts";
 import { safeEqual } from "../_shared/crypto.ts";
 
 function seconds(value: string | undefined, fallback: number) {
@@ -212,6 +213,13 @@ Deno.serve(async (request: Request) => {
         });
         if (created) inactivity += 1;
       }
+    }
+
+    // Children tracked by the child phone are reviewed too (panel comment, 2026-12-05).
+    try {
+      aiReviewed += await reviewPhoneLocations(supabase, reviewAnomaly);
+    } catch (phoneError) {
+      console.error("[scheduled-safety-scan] phone AI review failed", phoneError);
     }
 
     return json({

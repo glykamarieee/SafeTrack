@@ -25,7 +25,13 @@ import {
   useFocusEffect,
   useRouter,
 } from "expo-router";
-import { subscribeToGuardianSos } from "../../services/sosService";
+import {
+  fetchAcknowledgerName,
+  fetchSosFollowUp,
+  subscribeToGuardianSos,
+  type SosCallAttempt,
+  type SosNotificationAttempt,
+} from "../../services/sosService";
 
 import {
   Ionicons,
@@ -94,6 +100,11 @@ type AlertRow = {
   escalated_at?:string|null;
 
   escalated_to?:{ name:string; phone:string|null; pushed:boolean }[]|null;
+
+  // Who acknowledged (migration 20261205: a secondary guardian may acknowledge an escalated SOS).
+  acknowledged_by_person_id?:string|null;
+
+  guardian_id?:string|null;
 
 };
 
@@ -183,6 +194,33 @@ export default function SosAlertsScreen(){
   useState<AlertRow[]>([]);
 
 
+
+  // What happened during each SOS: automatic calls, notification attempts and
+  // who acknowledged it (migration 20261205).
+  const [followUp, setFollowUp] = useState<{
+    calls: SosCallAttempt[];
+    notifications: SosNotificationAttempt[];
+    ackNames: Record<string, string>;
+  }>({ calls: [], notifications: [], ackNames: {} });
+
+  useEffect(() => {
+    let alive = true;
+    const shown = alerts.slice(0, 20);
+    void (async () => {
+      const { calls, notifications } = await fetchSosFollowUp(shown.map((a) => a.id)).catch(() => ({ calls: [], notifications: [] }));
+      const ackNames: Record<string, string> = {};
+      for (const a of shown) {
+        if (a.acknowledged_by_person_id && a.acknowledged_by_person_id !== a.guardian_id) {
+          const name = await fetchAcknowledgerName(a.id);
+          if (name) ackNames[a.id] = name;
+        }
+      }
+      if (alive) setFollowUp({ calls, notifications, ackNames });
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [alerts]);
 
   const [
     loading,
@@ -640,6 +678,37 @@ export default function SosAlertsScreen(){
                       </View>
                     ) : null}
 
+                    {followUp.calls.some((c) => c.sos_alert_id === alert.id) ? (
+                      <View style={styles.alertMetaRow}>
+                        <Ionicons name="call-outline" size={15} color={colors.primaryDark} />
+                        <Text style={[styles.alertMeta, { flex: 1 }]}>
+                          Auto-dial:{" "}
+                          {followUp.calls
+                            .filter((c) => c.sos_alert_id === alert.id)
+                            .map((c) => `${displayTime(c.attempted_at)} ${c.target === "guardian" ? "guardian" : "emergency contact"}${c.number_dialed ? ` ${c.number_dialed}` : ""} (${CALL_OUTCOME[c.outcome] ?? c.outcome})`)
+                            .join("; ")}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {followUp.notifications.some((n) => n.sos_alert_id === alert.id) ? (
+                      <View style={styles.alertMetaRow}>
+                        <Ionicons name="notifications-outline" size={15} color={colors.primaryDark} />
+                        <Text style={[styles.alertMeta, { flex: 1 }]}>
+                          {notificationSummary(followUp.notifications.filter((n) => n.sos_alert_id === alert.id))}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {followUp.ackNames[alert.id] ? (
+                      <View style={styles.alertMetaRow}>
+                        <Ionicons name="checkmark-done-outline" size={15} color={colors.primaryDark} />
+                        <Text style={[styles.alertMeta, { flex: 1 }]}>
+                          Acknowledged by {followUp.ackNames[alert.id]} (emergency contact)
+                        </Text>
+                      </View>
+                    ) : null}
+
                     {active ? (
                       <View style={styles.acknowledgeWrap}>
                         <Button
@@ -754,3 +823,24 @@ const useStyles = makeStyles((__c) => {
   pressed: { opacity: 0.72 },
 });
 });
+
+
+const CALL_OUTCOME: Record<string, string> = {
+  placed: "call placed",
+  dialer_opened: "dialer opened",
+  no_number: "no number saved",
+  no_line: "no mobile line",
+  failed: "call failed",
+};
+
+/** "Notifications: 1 SOS push, 10 re-alerts, 2 escalation" for one SOS. */
+function notificationSummary(items: SosNotificationAttempt[]) {
+  const sos = items.filter((n) => n.kind === "sos").length;
+  const re = items.filter((n) => n.kind === "realert").length;
+  const esc = items.filter((n) => n.kind === "escalation").length;
+  return [
+    `Notifications: ${sos} SOS push`,
+    re ? `${re} re-alert${re === 1 ? "" : "s"}` : null,
+    esc ? `${esc} escalation recipient${esc === 1 ? "" : "s"}` : null,
+  ].filter(Boolean).join(", ");
+}

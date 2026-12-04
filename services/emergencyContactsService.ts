@@ -69,3 +69,37 @@ export async function setMyPhoneNumber(phoneNumber: string): Promise<string | nu
   if (error) fail(error, "Unable to save your phone number.");
   return (data as { phoneNumber: string | null } | null)?.phoneNumber ?? null;
 }
+
+/**
+ * Escalated SOS alerts of children for whom this Guardian is a secondary
+ * authorized guardian (an emergency contact with a SafeTrack account).
+ * Migration 20261205_escalation_followup_call_log.sql.
+ */
+export type EscalatedToMe = {
+  id: string;
+  childId: string;
+  childName: string;
+  guardianName: string | null;
+  guardianPhone: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  triggeredAt: string;
+  escalatedAt: string;
+  realertCount: number;
+};
+
+export async function listMyEscalatedSos(): Promise<EscalatedToMe[]> {
+  const { data, error } = await supabase.rpc("list_my_escalated_sos");
+  if (error) {
+    // Before the migration the function does not exist: nothing escalated to show.
+    if (error.code === "PGRST202") return [];
+    fail(error, "Unable to load escalated SOS alerts.");
+  }
+  return (data ?? []) as EscalatedToMe[];
+}
+
+export async function acknowledgeEscalatedSos(alertId: string): Promise<{ alreadyHandled: boolean; status: string }> {
+  const { data, error } = await supabase.rpc("acknowledge_escalated_sos", { p_alert_id: alertId });
+  if (error) fail(error, "Unable to acknowledge the SOS.");
+  return data as { alreadyHandled: boolean; status: string };
+}

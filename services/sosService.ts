@@ -140,3 +140,52 @@ export function subscribeToChildSafetyEvents(childIds: string[], onRow: (row: Re
 function uniqueSuffix() {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
+
+/**
+ * What happened during an SOS (migration 20261205): the automatic calls placed
+ * by the child's device, the notification attempts, and who acknowledged it
+ * when it was not the primary Guardian.
+ */
+export type SosCallAttempt = {
+  id: string;
+  sos_alert_id: string | null;
+  device_type: "mobile" | "smartwatch";
+  target: "guardian" | "emergency_contact";
+  number_dialed: string | null;
+  outcome: "placed" | "dialer_opened" | "no_number" | "no_line" | "failed";
+  attempted_at: string;
+};
+
+export type SosNotificationAttempt = {
+  sos_alert_id: string;
+  kind: "sos" | "realert" | "escalation";
+  attempt_no: number;
+  recipient_name: string | null;
+  channel: "push" | "call";
+  created_at: string;
+};
+
+export async function fetchSosFollowUp(alertIds: string[]): Promise<{
+  calls: SosCallAttempt[];
+  notifications: SosNotificationAttempt[];
+}> {
+  if (!alertIds.length) return { calls: [], notifications: [] };
+  const [calls, notifications] = await Promise.all([
+    supabase.from("sos_call_attempts").select("*").in("sos_alert_id", alertIds).order("attempted_at"),
+    supabase
+      .from("sos_notification_attempts")
+      .select("sos_alert_id, kind, attempt_no, recipient_name, channel, created_at")
+      .in("sos_alert_id", alertIds)
+      .order("created_at"),
+  ]);
+  // Before the migration the tables do not exist: show nothing extra.
+  return {
+    calls: calls.error ? [] : ((calls.data ?? []) as SosCallAttempt[]),
+    notifications: notifications.error ? [] : ((notifications.data ?? []) as SosNotificationAttempt[]),
+  };
+}
+
+export async function fetchAcknowledgerName(alertId: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc("sos_acknowledger_name", { p_alert_id: alertId });
+  return error ? null : ((data as string | null) ?? null);
+}

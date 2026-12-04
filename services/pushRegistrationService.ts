@@ -246,6 +246,8 @@ export async function unregisterGuardianPushToken(): Promise<void> {
 export function routeForNotification(data: Record<string, unknown> | undefined): string | null {
   const type = typeof data?.type === "string" ? data.type : "";
 
+  // An SOS escalated to this Guardian as an emergency contact (another guardian's child).
+  if (type === "sos" && data?.escalated === true) return "/(app)/escalated-sos";
   if (type === "sos" || type === "sos_realert" || type === "sos_cancelled") return "/(app)/sos-alerts";
   // AI notices open their details (as in the in-app Notifications list).
   if (type === "possible_anomaly") return "/(app)/anomaly-details";

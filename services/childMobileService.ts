@@ -84,7 +84,8 @@ async function callAsChildPhone<T>(
     | "trigger_child_phone_sos"
     | "realert_child_phone_sos"
     | "unlink_child_phone"
-    | "get_child_phone_emergency_numbers",
+    | "get_child_phone_emergency_numbers"
+    | "record_child_phone_call_attempt",
   args: Record<string, unknown> = {}
 ): Promise<T> {
   const credentials = await readCredentials();
@@ -372,6 +373,26 @@ export type EmergencyNumbers = {
 
 export async function getChildPhoneEmergencyNumbers(): Promise<EmergencyNumbers> {
   return callAsChildPhone<EmergencyNumbers>("get_child_phone_emergency_numbers");
+}
+
+/**
+ * Records an automatic call (chairman's comment; migration 20261205): the SOS,
+ * who was called, the number and what happened on the phone.
+ */
+export type CallOutcome = "placed" | "dialer_opened" | "no_number" | "failed";
+
+export async function recordChildPhoneCallAttempt(input: {
+  sosId: string | null;
+  number: string | null;
+  target: "guardian" | "emergency_contact";
+  outcome: CallOutcome;
+}): Promise<void> {
+  await callAsChildPhone("record_child_phone_call_attempt", {
+    p_sos_alert_id: input.sosId,
+    p_number: input.number,
+    p_target: input.target,
+    p_outcome: input.outcome,
+  });
 }
 
 export async function triggerChildPhoneSos(): Promise<ChildMobileSosAlert> {

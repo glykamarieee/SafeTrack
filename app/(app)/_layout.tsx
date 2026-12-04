@@ -207,6 +207,7 @@ export default function AppLayout() {
       <Tabs.Screen name="device-connection" options={{ href: null }} />
       <Tabs.Screen name="device-connection-code" options={{ href: null }} />
       <Tabs.Screen name="sos-alerts" options={{ href: null }} />
+      <Tabs.Screen name="escalated-sos" options={{ href: null }} />
 
       <Tabs.Screen name="admin-dashboard" options={{ href: null }} />
       <Tabs.Screen name="child-profile" options={{ href: null }} />

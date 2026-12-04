@@ -16,7 +16,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { useChildMobileStore } from "../../store/childMobileStore";
 import { playSound } from "../../lib/sounds";
 import { autoDial, numberToCall } from "../../lib/autoDial";
-import { getChildPhoneEmergencyNumbers, type EmergencyNumbers } from "../../services/childMobileService";
+import {
+  getChildPhoneEmergencyNumbers,
+  recordChildPhoneCallAttempt,
+  type CallOutcome,
+  type EmergencyNumbers,
+} from "../../services/childMobileService";
 import {
   childColors as colors,
   childRadius as radius,
@@ -67,14 +72,25 @@ export default function ChildSosScreen() {
       const latest = await getChildPhoneEmergencyNumbers();
       setNumbers(latest);
       const target = numberToCall(latest, escalated);
+      // Record each call attempt (who, number, outcome) for the SOS.
+      const record = (outcome: CallOutcome, toContact: boolean) =>
+        void recordChildPhoneCallAttempt({
+          sosId: latest.activeSos?.id ?? null,
+          number: target,
+          target: toContact ? "emergency_contact" : "guardian",
+          outcome,
+        }).catch(() => undefined);
       if (!target) {
+        record("no_number", escalated);
         setCallNote(escalated ? "No emergency contact number is saved." : "Your guardian has not saved a phone number yet.");
         return;
       }
-      const name = escalated
+      const toContact = target !== latest.guardianPhone;
+      const name = toContact
         ? latest.contacts.find((item) => item.phone === target)?.name ?? "your emergency contact"
         : latest.guardianName ?? "your guardian";
       const how = await autoDial(target);
+      record(how === "calling" ? "placed" : how === "dialer" ? "dialer_opened" : "failed", toContact);
       setCallNote(how === "calling" ? `Calling ${name}…` : how === "dialer" ? `Tap call to reach ${name}.` : null);
     } catch {
       setCallNote(null);
