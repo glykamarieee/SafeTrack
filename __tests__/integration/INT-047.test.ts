@@ -3,7 +3,8 @@
  * Smartwatch and Mobile Location Tracking, Dashboard Management and the Administrator
  * Dashboard (live backend).
  *
- * A temporary child "UT Integration Child" (phone tracking) is registered, linked to a
+ * A temporary child "UT Integration Child" (phone tracking) is registered under the test
+ * guardian with no children (the free plan allows 2 child profiles, panel revision 12/2026), linked to a
  * phone with a real connection code, sends a location, and is deleted at the end.
  * The smartwatch side uses UT Child One's test watch (ST-WATCH-NFEGJ9K6), paired and
  * sending through the same database functions as the Wear OS app.
@@ -34,7 +35,7 @@ let phoneCode = "";
 
 afterAll(async () => {
   if (tempChildId) {
-    await signInAs(A.guardianWithChild);
+    await signInAs(A.guardianNoChild);
     await deleteChildProfile(guardianId(), tempChildId).catch(() => undefined);
   }
   await signOutLocally();
@@ -47,7 +48,7 @@ describe("Fixes after the first integration run (11/16/2026)", () => {
     await signInAs(A.admin);
     const spare = (await fetchAdminSmartwatchDevices()).find((d) => !d.childId)!;
     expect(spare).toBeTruthy();
-    await signInAs(A.guardianWithChild);
+    await signInAs(A.guardianNoChild);
     const child: any = await completeChildRegistration({ fullName: "UT Integration Child", age: 9, relationship: "Parent", trackingSource: "mobile" });
     const childId = child.child?.id ?? child.childId;
     const source = async () => ((await fetchLinkedChildren(guardianId())).find((c: any) => c.id === childId) as any)?.trackingSource;
