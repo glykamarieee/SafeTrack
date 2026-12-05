@@ -3,7 +3,8 @@
  * Smartwatch and Mobile Location Tracking, Dashboard Management and the Administrator
  * Dashboard (live backend).
  *
- * A temporary child "UT Integration Child" (phone tracking) is registered, linked to a
+ * A temporary child "UT Integration Child" (phone tracking) is registered under the test
+ * guardian with no children (the free plan allows 2 child profiles, panel revision 12/2026), linked to a
  * phone with a real connection code, sends a location, and is deleted at the end.
  * The smartwatch side uses UT Child One's test watch (ST-WATCH-NFEGJ9K6), paired and
  * sending through the same database functions as the Wear OS app.
@@ -34,7 +35,7 @@ let phoneCode = "";
 
 afterAll(async () => {
   if (tempChildId) {
-    await signInAs(A.guardianWithChild);
+    await signInAs(A.guardianNoChild);
     await deleteChildProfile(guardianId(), tempChildId).catch(() => undefined);
   }
   await signOutLocally();
@@ -45,7 +46,7 @@ describe("Child registration, connection code and the child phone", () => {
   // Setup: earlier cases this case builds on, run as steps (not counted as tests).
   beforeAll(async () => {
 await (async () => {
-    await signInAs(A.guardianWithChild);
+    await signInAs(A.guardianNoChild);
     const result: any = await completeChildRegistration({ fullName: "UT Integration Child", age: 9, relationship: "Parent", trackingSource: "mobile" });
     tempChildId = result.child?.id ?? result.childId;
     const listed = (await fetchLinkedChildren(guardianId())).find((c: any) => c.id === tempChildId) as any;
@@ -77,7 +78,7 @@ await (async () => {
     const sent: any = await recordChildPhoneLocation(LAPU.latitude, LAPU.longitude, 8);
     expect(sent).toBeTruthy();
     const phoneToken = await AsyncStorage.getItem("safetrack.childPhone");
-    await signInAs(A.guardianWithChild);
+    await signInAs(A.guardianNoChild);
     const latest = await fetchLatestLocationForChild(tempChildId);
     expect(latest).toBeTruthy();
     expect(latest!.latitude).toBeCloseTo(LAPU.latitude, 4);
