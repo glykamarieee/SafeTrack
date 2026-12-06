@@ -30,7 +30,8 @@ afterAll(async () => {
 });
 
 test(`prepare ${step}`, async () => {
-  await signInAs(A.guardianWithChild);
+  // PREP_ACCOUNT=guardianNoChild uses the test guardian with no children (the free plan allows 2).
+  await signInAs(A[process.env.PREP_ACCOUNT ?? "guardianWithChild"]);
   const guardianId = useAuthStore.getState().guardian!.id;
   if (step === "lapu") {
     const child = A.childPhone.childId;
@@ -90,7 +91,9 @@ test(`prepare ${step}`, async () => {
   } else if (step === "zone-on") {
     // A 60 m test safe zone at Lapu-Lapu City Hall for the test child phone (UT Child Two), or CHILD_NAME.
     const zc = process.env.CHILD_NAME ? (await fetchLinkedChildren(guardianId)).find((x: any) => (x.fullName ?? x.full_name) === process.env.CHILD_NAME)!.id : A.childPhone.childId;
-    await createGeofence({ guardianId, childId: zc, name: "UT Retake Zone", address: "Lapu-Lapu City Hall", ...LAPU, radiusMeters: 60, isEnabled: process.env.ZONE_ENABLED !== "false" });
+    // ZONE_LAT/ZONE_LNG/ZONE_R place it elsewhere (e.g. where a real test phone is).
+    const at = process.env.ZONE_LAT ? { latitude: Number(process.env.ZONE_LAT), longitude: Number(process.env.ZONE_LNG) } : LAPU;
+    await createGeofence({ guardianId, childId: zc, name: "UT Retake Zone", address: process.env.ZONE_LAT ? "Test phone location" : "Lapu-Lapu City Hall", ...at, radiusMeters: Number(process.env.ZONE_R ?? 60), isEnabled: process.env.ZONE_ENABLED !== "false" });
     console.log("zone on");
   } else if (step === "zone-off") {
     const zc = process.env.CHILD_NAME ? (await fetchLinkedChildren(guardianId)).find((x: any) => (x.fullName ?? x.full_name) === process.env.CHILD_NAME)!.id : A.childPhone.childId;
@@ -139,6 +142,19 @@ test(`prepare ${step}`, async () => {
   } else if (step === "watchcode") {
 
     console.log("WATCHCODE", (await generateWatchConnectionCode({ watchId: process.env.WATCH_ID ?? "ST-WATCH-NFEGJ9K6" })).connectionCode);
+  } else if (step === "escalated") {
+    // The childless test guardian becomes an emergency contact (SafeTrack account) of UT Child Two, whose
+    // test phone sends an SOS that is re-alerted 10 times, so it is escalated (as after about 20 minutes).
+    const { addEmergencyContact } = require("../../services/emergencyContactsService");
+    const { childPhoneSos } = require("../../__tests__/integration/revisionHelpers");
+    await addEmergencyContact({ childId: A.childPhone.childId, fullName: "UT Second Guardian", relationship: "Father", safeTrackEmail: A.guardianNoChild.email });
+    console.log("ESCALATED", await childPhoneSos(10));
+  } else if (step === "escalated-clean") {
+    const { cleanUp } = require("../../__tests__/integration/revisionHelpers");
+    const { fetchActiveSosAlerts, acknowledgeSosAlert } = require("../../services/sosService");
+    for (const a of await fetchActiveSosAlerts()) await acknowledgeSosAlert(a.id);
+    await cleanUp();
+    console.log("cleaned");
   } else if (step === "child3-delete") {
     const c = (await fetchLinkedChildren(guardianId)).find((x: any) => (x.fullName ?? x.full_name) === "UT Child Three");
     if (c) await deleteChildProfile(guardianId, c.id);
