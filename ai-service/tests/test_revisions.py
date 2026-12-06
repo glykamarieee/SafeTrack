@@ -1,6 +1,6 @@
 """Unit testing after the final oral defense (panel comment, 2026-12-03):
 AI-Based Anomaly Detection and Geofencing Module, Evaluate the Isolation Forest
-Model (CASE-399). Runs the real evaluation (evaluate_model.py) on the live
+Model (CASE-394). Runs the real evaluation (evaluate_model.py) on the live
 location history (read-only): time-based split per child, the model trained
 on the earlier 70%, tested on the later 30% plus validated unusual cases."""
 import json

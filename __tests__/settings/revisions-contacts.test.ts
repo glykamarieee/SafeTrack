@@ -1,6 +1,6 @@
 /**
  * Unit testing after the final oral defense (panel comment, 2026-12-03),
- * User Settings Module, Manage Emergency Contacts (CASE-384 to CASE-388).
+ * User Settings Module, Manage Emergency Contacts (CASE-379 to CASE-383).
  * Live database: the unit-test guardian and its "UT SOS Phone" child. Every
  * contact added here is removed and the guardian's number is restored.
  */
@@ -37,18 +37,18 @@ afterAll(async () => {
 });
 
 describe("Emergency contacts and the guardian's number", () => {
-  test("CASE-384: Guardian saves a mobile number for SOS calls", async () => {
+  test("CASE-379: Guardian saves a mobile number for SOS calls", async () => {
     const saved = await setMyPhoneNumber("0917-123-4567");
     expect(saved).toBe("09171234567");
-    recordActual(MODULE, "CASE-384", 'Saved; the number was stored as "09171234567".');
+    recordActual(MODULE, "CASE-379", 'Saved; the number was stored as "09171234567".');
   });
 
-  test("CASE-385: Guardian enters text instead of a mobile number", async () => {
+  test("CASE-380: Guardian enters text instead of a mobile number", async () => {
     await expect(setMyPhoneNumber("call me")).rejects.toThrow(/phone/i);
-    recordActual(MODULE, "CASE-385", "The number was refused and the saved number was not changed.");
+    recordActual(MODULE, "CASE-380", "The number was refused and the saved number was not changed.");
   });
 
-  test("CASE-386: Guardian adds an emergency contact with a name, relationship and number", async () => {
+  test("CASE-381: Guardian adds an emergency contact with a name, relationship and number", async () => {
     const added = await addEmergencyContact({ childId: CHILD, fullName: "UT Lola Contact", relationship: "Lola", phoneNumber: "0918 111 2222" });
     made.push(added.id);
     const list = await listEmergencyContacts(CHILD);
@@ -56,10 +56,10 @@ describe("Emergency contacts and the guardian's number", () => {
     expect(row.fullName).toBe("UT Lola Contact");
     expect(row.phoneNumber).toBe("09181112222");
     expect(row.relationship).toBe("Lola");
-    recordActual(MODULE, "CASE-386", `The contact was added and listed: ${row.fullName} (${row.relationship}) ${row.phoneNumber}.`);
+    recordActual(MODULE, "CASE-381", `The contact was added and listed: ${row.fullName} (${row.relationship}) ${row.phoneNumber}.`);
   });
 
-  test("CASE-387: Guardian adds a contact by an email that has no SafeTrack account", async () => {
+  test("CASE-382: Guardian adds a contact by an email that has no SafeTrack account", async () => {
     await expect(
       addEmergencyContact({ childId: CHILD, fullName: "Nobody", safeTrackEmail: "nobody-here@example.invalid" }),
     ).rejects.toThrow();
@@ -67,14 +67,14 @@ describe("Emergency contacts and the guardian's number", () => {
       p_child_id: CHILD, p_full_name: "Nobody", p_safetrack_email: "nobody-here@example.invalid",
     });
     expect(error?.hint).toBe("contact_not_found");
-    recordActual(MODULE, "CASE-387", `Refused: "${error?.message}"`);
+    recordActual(MODULE, "CASE-382", `Refused: "${error?.message}"`);
   });
 
-  test("CASE-388: Guardian removes an emergency contact", async () => {
+  test("CASE-383: Guardian removes an emergency contact", async () => {
     const added = await addEmergencyContact({ childId: CHILD, fullName: "UT Remove Me", phoneNumber: "09190001111" });
     expect((await listEmergencyContacts(CHILD)).some((c) => c.id === added.id)).toBe(true);
     await removeEmergencyContact(added.id);
     expect((await listEmergencyContacts(CHILD)).some((c) => c.id === added.id)).toBe(false);
-    recordActual(MODULE, "CASE-388", "The contact was removed and no longer listed.");
+    recordActual(MODULE, "CASE-383", "The contact was removed and no longer listed.");
   });
 });

@@ -2,8 +2,8 @@
  * Unit testing after the final oral defense (panel and chairman's comments,
  * 2026-12-03):
  *   Tap-and-Shake SOS Confirmation and Re-Alert Module, Auto-Dial and Escalate
- *   SOS (CASE-389 to CASE-394).
- *   Notification Delivery Module, Receive Escalated SOS Notice (CASE-395).
+ *   SOS (CASE-384 to CASE-389).
+ *   Notification Delivery Module, Receive Escalated SOS Notice (CASE-390).
  * Who is called and how the call is placed are checked with the phone's call
  * functions replaced (no real call). Escalation runs on the live database with
  * the test child phone "UT SOS Phone" (it rings only a phone signed in as the
@@ -54,7 +54,7 @@ async function unansweredSos() {
   return id;
 }
 
-/** An escalated SOS of this run (made once; CASE-392 makes it when it runs first). */
+/** An escalated SOS of this run (made once; CASE-387 makes it when it runs first). */
 async function ensureEscalated() {
   if (!sosIds.length) await unansweredSos();
 }
@@ -83,7 +83,7 @@ afterEach(() => {
 });
 
 describe("Auto-dial and escalation", () => {
-  test("CASE-389: Child sends an SOS and the Phone permission is allowed", async () => {
+  test("CASE-384: Child sends an SOS and the Phone permission is allowed", async () => {
     const numbers = await phone.rpc("get_child_phone_emergency_numbers", { p_child_id: CHILD, p_device_token: TOKEN });
     expect(numbers.error).toBeNull();
     const target = numberToCall(numbers.data, false);
@@ -92,35 +92,35 @@ describe("Auto-dial and escalation", () => {
     jest.spyOn(PermissionsAndroid, "request").mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
     await expect(autoDial(target)).resolves.toBe("calling");
     expect(IntentLauncher.startActivityAsync).toHaveBeenCalledWith("android.intent.action.CALL", { data: "tel:09171234567" });
-    recordActual("sos", "CASE-389", "The phone called the guardian's number 09171234567 directly (no tap needed).");
+    recordActual("sos", "CASE-384", "The phone called the guardian's number 09171234567 directly (no tap needed).");
   });
 
-  test("CASE-390: Child sends an SOS but the Phone permission was refused", async () => {
+  test("CASE-385: Child sends an SOS but the Phone permission was refused", async () => {
     asAndroid();
     jest.spyOn(PermissionsAndroid, "request").mockResolvedValue(PermissionsAndroid.RESULTS.DENIED);
     await expect(autoDial("09171234567")).resolves.toBe("dialer");
     expect(IntentLauncher.startActivityAsync).toHaveBeenCalledWith("android.intent.action.DIAL", { data: "tel:09171234567" });
-    recordActual("sos", "CASE-390", "The dialer opened with 09171234567 filled in; one tap places the call.");
+    recordActual("sos", "CASE-385", "The dialer opened with 09171234567 filled in; one tap places the call.");
   });
 
-  test("CASE-391: Guardian has not saved a mobile number", () => {
+  test("CASE-386: Guardian has not saved a mobile number", () => {
     const contacts = [{ phone: "09181112222" }];
     expect(numberToCall({ guardianPhone: null, contacts }, false)).toBe("09181112222");
     expect(numberToCall({ guardianPhone: null, contacts: [] }, false)).toBeNull();
-    recordActual("sos", "CASE-391", "The first emergency contact (09181112222) was called instead; with no number at all, no call was made and the SOS push still went out.");
+    recordActual("sos", "CASE-386", "The first emergency contact (09181112222) was called instead; with no number at all, no call was made and the SOS push still went out.");
   });
 
-  test("CASE-392: SOS stays unacknowledged for 10 re-alerts", async () => {
+  test("CASE-387: SOS stays unacknowledged for 10 re-alerts", async () => {
     const id = await unansweredSos();
     const { data: row } = await supabase.from("sos_alerts").select("status, realert_count, escalated_at, escalated_to").eq("id", id).single();
     expect(row!.status).toBe("active");
     expect(row!.realert_count).toBeGreaterThanOrEqual(10);
     expect(row!.escalated_at).not.toBeNull();
     expect(JSON.stringify(row!.escalated_to)).toContain("UT Lola Contact");
-    recordActual("sos", "CASE-392", `Escalated after ${row!.realert_count} re-alerts; escalated_to = ${(row!.escalated_to as { name: string }[]).map((c) => c.name).join(", ")}.`);
+    recordActual("sos", "CASE-387", `Escalated after ${row!.realert_count} re-alerts; escalated_to = ${(row!.escalated_to as { name: string }[]).map((c) => c.name).join(", ")}.`);
   });
 
-  test("CASE-393: The child's device checks for escalation during an active SOS", async () => {
+  test("CASE-388: The child's device checks for escalation during an active SOS", async () => {
     await ensureEscalated();
     const numbers = await phone.rpc("get_child_phone_emergency_numbers", { p_child_id: CHILD, p_device_token: TOKEN });
     expect(numbers.data.activeSos.escalated).toBe(true);
@@ -130,23 +130,23 @@ describe("Auto-dial and escalation", () => {
     jest.spyOn(PermissionsAndroid, "request").mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
     await expect(autoDial(target)).resolves.toBe("calling");
     expect(IntentLauncher.startActivityAsync).toHaveBeenCalledWith("android.intent.action.CALL", { data: "tel:09181112222" });
-    recordActual("sos", "CASE-393", "The device saw the SOS was escalated and called the emergency contact UT Lola Contact (09181112222).");
+    recordActual("sos", "CASE-388", "The device saw the SOS was escalated and called the emergency contact UT Lola Contact (09181112222).");
   });
 
-  test("CASE-394: A device with a wrong token asks for the emergency numbers", async () => {
+  test("CASE-389: A device with a wrong token asks for the emergency numbers", async () => {
     const refused = await phone.rpc("get_child_phone_emergency_numbers", { p_child_id: CHILD, p_device_token: "wrong-token" });
     expect(refused.data).toBeNull();
     expect(refused.error?.code).toBe("28000");
-    recordActual("sos", "CASE-394", `Refused (${refused.error?.code}): "${refused.error?.message}" No numbers were given.`);
+    recordActual("sos", "CASE-389", `Refused (${refused.error?.code}): "${refused.error?.message}" No numbers were given.`);
   });
 
-  test("CASE-395: Guardian opens SOS Alerts after the SOS was escalated", async () => {
+  test("CASE-390: Guardian opens SOS Alerts after the SOS was escalated", async () => {
     await ensureEscalated();
     const child = useAuthStore.getState().linkedChildren.find((c) => c.id === CHILD);
     expect(child).toBeTruthy();
     selectChild(CHILD);
     await render(<SosAlertsScreen />);
     await waitFor(() => screen.getAllByText(/Escalated .* to UT Lola Contact and the administrator$/), { timeout: 30_000 });
-    recordActual("notification", "CASE-395", 'The SOS card showed "Escalated … to UT Lola Contact and the administrator".');
+    recordActual("notification", "CASE-390", 'The SOS card showed "Escalated … to UT Lola Contact and the administrator".');
   });
 });

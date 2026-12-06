@@ -200,11 +200,11 @@ Deno.test("CASE-061: New point is inside an enabled safe zone", async () => {
 });
 
 // ---- After the final oral defense (panel comment, 2026-12-03): Detect Unusual
-// Movement Inside Safe Zones (CASE-396 to CASE-398).
+// Movement Inside Safe Zones (CASE-391 to CASE-393).
 const INSIDE = { latitude: HOME.latitude, longitude: HOME.longitude };
 const aiSays = (score: number, reasons: string[]) => ({ status: 200, body: { ready: true, is_anomaly: true, anomaly_score: score, reasons } });
 
-Deno.test("CASE-396: Child moves unusually fast inside the Home safe zone", async () => {
+Deno.test("CASE-391: Child moves unusually fast inside the Home safe zone", async () => {
   const result = await review({ point: INSIDE, points: 120, hoursApart: 3 }, aiSays(0.77, ["unusually high travel speed"]));
   assertEquals(result.calls.length, 1);
   assertEquals(result.notices.length, 1);
@@ -212,24 +212,24 @@ Deno.test("CASE-396: Child moves unusually fast inside the Home safe zone", asyn
     result.notices[0].details,
     "Possible unusual movement inside a safe zone: unusually high travel speed. Advisory only.",
   );
-  recordActual("CASE-396", `Reviewed inside the Home zone; a notice was recorded: "${result.notices[0].details}"`);
+  recordActual("CASE-391", `Reviewed inside the Home zone; a notice was recorded: "${result.notices[0].details}"`);
 });
 
-Deno.test("CASE-397: Inside a safe zone the AI flags only low location accuracy", async () => {
+Deno.test("CASE-392: Inside a safe zone the AI flags only low location accuracy", async () => {
   const result = await review({ point: INSIDE, points: 120, hoursApart: 3 }, aiSays(0.7, ["low location accuracy"]));
   assertEquals(result.calls.length, 1);
   assertEquals(result.notices.length, 0);
-  recordActual("CASE-397", "Reviewed inside the Home zone; the only reason was low location accuracy (a weak reason), so no notice was created.");
+  recordActual("CASE-392", "Reviewed inside the Home zone; the only reason was low location accuracy (a weak reason), so no notice was created.");
 });
 
-Deno.test("CASE-398: Child is active inside a safe zone at an unusual hour", async () => {
+Deno.test("CASE-393: Child is active inside a safe zone at an unusual hour", async () => {
   const result = await review({ point: INSIDE, points: 120, hoursApart: 3 }, aiSays(0.74, ["activity at an unusual hour", "low location accuracy"]));
   assertEquals(result.notices.length, 1);
   assertEquals(
     result.notices[0].details,
     "Possible unusual movement inside a safe zone: activity at an unusual hour. Advisory only.",
   );
-  recordActual("CASE-398", `A notice was recorded with only the strong reason: "${result.notices[0].details}"`);
+  recordActual("CASE-393", `A notice was recorded with only the strong reason: "${result.notices[0].details}"`);
 });
 
 Deno.test("CASE-062: Another unusual point arrives within 15 minutes of a notice", async () => {
