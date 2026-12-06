@@ -14,7 +14,7 @@ RESULTS = os.path.join(os.path.dirname(evaluate_model.__file__), "evaluation", "
 
 
 @pytest.mark.skipif(not os.getenv("SUPABASE_SERVICE_KEY") and not os.path.exists(".env"), reason="needs the live history")
-def test_case_399_isolation_forest_is_evaluated_on_held_out_validated_data(monkeypatch):
+def test_case_394_isolation_forest_is_evaluated_on_held_out_validated_data(monkeypatch):
     # The history up to the reported evaluation (2026-12-03 12:52), so later points do not change it.
     monkeypatch.setenv("EVAL_UNTIL", "2026-12-03T12:52:09+08:00")
     evaluate_model.main()
