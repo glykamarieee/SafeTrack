@@ -199,7 +199,7 @@ the Expo app.
   | Task | Command |
   |---|---|
   | Set up | `python -m venv .venv` and `.venv\Scripts\python -m pip install -r requirements-dev.txt` |
-  | Test | `.venv\Scripts\python -m pytest -q` (21 tests need no Supabase; `tests/test_revisions.py` (CASE-399) runs the evaluation on the live history, read-only, and is skipped without `.env`) |
+  | Test | `.venv\Scripts\python -m pytest -q` (21 tests need no Supabase; `tests/test_revisions.py` (CASE-394) runs the evaluation on the live history, read-only, and is skipped without `.env`) |
   | Evaluate | `.venv\Scripts\python evaluate_model.py` → `evaluation/results.json` + `report.md` (time-based split per child 70/30, validated labels, 5 seeds; `EVAL_UNTIL=<ISO time>` limits the history to reproduce a report) |
   | Run | `.venv\Scripts\python -m uvicorn app:app --port 8000` |
   | Retrain | `.venv\Scripts\python train_model.py` (reads all `location_logs` with the service key) |
@@ -458,14 +458,14 @@ Migration `20261205_escalation_followup_call_log.sql` (applied by the user) and 
   receipts are not read.
 - **AI for phone-only children:** `_shared/phoneReview.ts` reviews each linked child phone's newest
   mobile location; `child_mobile_devices.last_ai_review_at`. Verified live (INT-057: reviewed 8 s after sending).
-- Tests: CASE-403–415 (`__tests__/sos/followup-escalation.test.tsx`, `_shared/phoneReview_cases_test.ts`,
+- Tests: CASE-398–415 (`__tests__/sos/followup-escalation.test.tsx`, `_shared/phoneReview_cases_test.ts`,
   watch `RevisionCasesTest`), INT-055–057. Totals now 74 functions, 410 unit cases, 57 integration cases.
 
 ## Testing after the final oral defense (2026-12-03)
 
 New cases continue the manuscript tables; CASE-001–373 and INT-001–048 are unchanged.
 
-- **Unit, CASE-374–402** (29 cases, 10 new functions; totals 70 functions, 397 cases):
+- **Unit, CASE-369–402** (29 cases, 10 new functions; totals 70 functions, 397 cases):
   - `__tests__/dashboard/revisions-monitoring.test.tsx` (374–382, mocked: Select Child to Monitor, free plan)
   - `__tests__/dashboard/revisions-child-limit.test.ts` (383, live: third child refused; uses `guardianNoChild`, deletes its children)
   - `__tests__/settings/revisions-contacts.test.ts` (384–388, live: guardian number, emergency contacts)

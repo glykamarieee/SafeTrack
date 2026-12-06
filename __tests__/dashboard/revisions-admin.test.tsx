@@ -1,6 +1,6 @@
 /**
  * Unit testing after the final oral defense (panel comment, 2026-12-03),
- * Administrator Dashboard Module, View Escalated SOS (CASE-402). Live database:
+ * Administrator Dashboard Module, View Escalated SOS (CASE-397). Live database:
  * the test child phone (UT Child Two) sends an SOS that nobody acknowledges for
  * 10 re-alerts; the administrator's Home then shows it in the red escalated
  * panel. The SOS is acknowledged and the contact removed at the end.
@@ -37,7 +37,7 @@ afterAll(async () => {
 });
 
 describe("Administrator: escalated SOS", () => {
-  test("CASE-402: An SOS is escalated and the administrator opens the dashboard", async () => {
+  test("CASE-397: An SOS is escalated and the administrator opens the dashboard", async () => {
     const sos = await phone.rpc("trigger_child_phone_sos", { p_child_id: CHILD, p_device_token: TOKEN });
     expect(sos.error).toBeNull();
     sosId = String(sos.data?.id ?? sos.data?.sosAlertId ?? sos.data?.alert?.id);
@@ -52,6 +52,6 @@ describe("Administrator: escalated SOS", () => {
     screen.getAllByText("UT Child Two");
     screen.getAllByText(/Contacts: .*UT Lola Contact \(09181112222\)/);
     const title = screen.getByText(/escalated SOS (needs|need) follow-up/).props.children;
-    recordActual("admin", "CASE-402", `The red panel "${[].concat(title).join("")}" listed UT Child Two (10 re-alerts) with the guardian and the contact UT Lola Contact (09181112222).`);
+    recordActual("admin", "CASE-397", `The red panel "${[].concat(title).join("")}" listed UT Child Two (10 re-alerts) with the guardian and the contact UT Lola Contact (09181112222).`);
   });
 });

@@ -106,7 +106,7 @@ test(`prepare ${step}`, async () => {
       for (const z of await fetchGeofences(guardianId, c.id)) if (names.includes(z.name)) { await deleteGeofence(z.id); console.log("deleted", z.name, c.id); }
   } else if (step === "live-jitter") {
     // Live (not saved) positions of the test child phone for an open guardian map: LIVE_M lists metres
-    // north of Lapu-Lapu City Hall, one every LIVE_GAP ms, with accuracy LIVE_ACC (CASE-365).
+    // north of Lapu-Lapu City Hall, one every LIVE_GAP ms, with accuracy LIVE_ACC (CASE-360).
     await AsyncStorage.setItem("safetrack.childPhone", JSON.stringify(A.childPhone));
     const { pushChildPhoneLive } = require("../../services/childMobileService");
     for (const m of (process.env.LIVE_M ?? "10").split(",").map(Number)) {

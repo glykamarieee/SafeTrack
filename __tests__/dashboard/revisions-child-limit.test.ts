@@ -1,6 +1,6 @@
 /**
  * Unit testing after the final oral defense (2026-12-03), Child Registration and
- * Device Linking Module, Register Another Child (CASE-383). Live database: the
+ * Device Linking Module, Register Another Child (CASE-378). Live database: the
  * test guardian without children registers two phone-only children, then a
  * third is refused by the free-plan rule (trigger person_relationships_child_limit,
  * migration 20261203b). Both children are deleted again at the end.
@@ -27,7 +27,7 @@ afterAll(async () => {
 });
 
 describe("Register another child (free plan)", () => {
-  test("CASE-383: Guardian with two children registers a third child", async () => {
+  test("CASE-378: Guardian with two children registers a third child", async () => {
     const { data: start } = await supabase.from("children").select("id");
     expect(start ?? []).toHaveLength(0);
 
@@ -47,6 +47,6 @@ describe("Register another child (free plan)", () => {
     expect(isChildLimitError(refused)).toBe(true);
     const { data: after } = await supabase.from("children").select("id");
     expect(after).toHaveLength(2);
-    recordActual(MODULE, "CASE-383", `The third child was refused: "${(refused as Error).message}" The account kept 2 children.`);
+    recordActual(MODULE, "CASE-378", `The third child was refused: "${(refused as Error).message}" The account kept 2 children.`);
   });
 });
