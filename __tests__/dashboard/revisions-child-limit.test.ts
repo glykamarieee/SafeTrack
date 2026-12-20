@@ -17,10 +17,17 @@ jest.setTimeout(120_000);
 const MODULE = "childRegistration";
 const child = (n: number) => ({ fullName: `UT Limit Child ${n}`, age: 8 + n, relationship: "Mother", trackingSource: "mobile" as const });
 
-beforeAll(() => signInAs(accounts.guardianNoChild));
+beforeAll(async () => {
+  await signInAs(accounts.guardianNoChild);
+  // A run that stopped early can leave its test children behind: start from none.
+  const { data } = await supabase.from("children").select("id");
+  for (const row of data ?? []) await supabase.rpc("delete_my_child", { p_child_id: row.id });
+});
 
 afterAll(async () => {
   // Every child of this test account is a test child: delete them all (soft delete).
+  // Sign in again first: the session may already be gone here, and then nothing would be deleted.
+  await signInAs(accounts.guardianNoChild);
   const { data } = await supabase.from("children").select("id");
   for (const row of data ?? []) await supabase.rpc("delete_my_child", { p_child_id: row.id });
   await signOutLocally();
